@@ -1,0 +1,61 @@
+# src — frontend
+Rot: ../CLAUDE.md
+
+## What this is
+The Preact app that the Pi's Chromium shows full-screen at `http://localhost`, plus the admin UI that phones use at `/admin`. Routing is done with preact-router in `App.tsx`: `/` goes to the dashboard and `/admin/:rest*` goes to `components/admin/AdminRouter.tsx`.
+
+## What to load
+| Task | Load | Skip |
+|---|---|---|
+| Change a dashboard section | `components/sections/<Name>/`, its hook and service (table below) | `components/admin/` |
+| Change layout or proportions | `components/layout/DashboardLayout.tsx` | services, hooks |
+| Admin UI or settings | `components/admin/`, `contexts/ConfigContext.tsx`, `services/auth.ts` | `components/sections/` |
+| Config flow (server ↔ dashboard) | `contexts/ConfigContext.tsx`, `hooks/useConfigUpdates.ts`, then `../server/CONTEXT.md` | sections |
+| Reload, freeze, offline or wake behaviour | the resilience table below | sections |
+
+## Layout (`DashboardLayout.tsx`)
+The sections stack from top to bottom: Header 8%, Photo+Calendar 74%, Electricity 8%, Transport 10%. Inside the 74% block, the photo fills the top 67% and the calendar is an **overlay** on the bottom 40%, so the two overlap. The calendar shows 5 days.
+
+## Data sources: service → hook → source
+| Section | Service | Hook | Calls | Refresh |
+|---|---|---|---|---|
+| Weather | `services/weather.ts` | `useWeather` | Met.no directly from the browser | 30 min |
+| Transport | `services/entur.ts` | `useTransport` | Entur GraphQL directly | 60 s |
+| Electricity | `services/tibber.ts` | `useElectricity` | Tibber GraphQL directly | 5 min |
+| Live power | `services/tibber.ts` (`TibberLiveConnection`) | `useLiveMeasurement` | Tibber WebSocket directly | stream; reconnects after 20 s without data |
+| Calendar | `services/calendar.ts` | `useCalendar` | backend `/api/calendar/events` | 15 min; 60 s retry on error |
+| Photos | `services/photos.ts` | `usePhotos` | backend `/api/photos`, falls back to `/photos.json` | 10 min; 60 s retry on error |
+
+The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part of Tibber's `total`; it comes from config with separate day and night rates.
+
+## Config and state
+- `ConfigContext` starts from localStorage (`kiosk-app:config`) plus defaults. On the dashboard it then loads `/api/config/public`. On admin routes it loads `/api/config`, which requires authentication.
+- Once config comes from the server, the dashboard follows SSE on `/api/config/updates` **and** polls every 10 s; both always run. The admin UI auto-saves to `PATCH /api/config/auto`, debounced by 1 s.
+- `main.tsx` → `utils/versionBootstrap.ts`: if `/api/version` differs from the stored version, it clears localStorage before mounting.
+
+## Resilience (each piece stands alone)
+| Piece | File | Behaviour |
+|---|---|---|
+| Error boundary | `components/ErrorBoundary.tsx` | Red overlay, reloads after 10 s |
+| Global handlers | `utils/errorRecovery.ts` | 5 errors within 60 s → reload |
+| Visibility | `hooks/usePageVisibility.ts`, `useServiceRecovery.ts` | Hidden > 5 min → reload; when visible again → check services and reconnect Tibber |
+| Version poll + watchdog | `hooks/useVersionCheck.ts` | `/api/version` every 30 s; a new version → clear storage and reload |
+| Tibber socket | `services/tibber.ts` | State machine, `safeSend()`, backoff up to 30 s |
+| Connectivity banner | `hooks/useConnectivity.ts` | Checks every 10 s |
+
+## Styling
+- Tailwind only. The calendar uses glass effects (`backdrop-blur`, `bg-white/10`), and the blur is kept low because Chromium runs with `--disable-gpu`.
+- Icons: Met.no SVGs through `components/icons/WeatherIcon.tsx` (a glob import of `assets/weather-icons/*.svg`), and `lucide-react` for UI icons. **No emoji in the dashboard**, since they render inconsistently on the Pi.
+- For layout bugs, measure in DevTools (1080x1920 viewport) before changing CSS.
+
+## If it's not here
+| The task is really about | Go to |
+|---|---|
+| What an `/api/*` route returns, auth, storage | `../server/CONTEXT.md` |
+| Why the TV shows something different from your browser | `../docs/pi-operations.md` |
+
+Nothing above fits → back to the routing table in `../CLAUDE.md`.
+
+## Don't
+- Don't call a third-party API through the backend unless it needs a secret that the browser must not see. Weather, Entur and Tibber are called from the browser on purpose.
+- Don't hardcode a backend host or port. Use relative `/api/...`: Vite proxies it to :3003 in dev, and nginx proxies it to :3001 on the Pi.

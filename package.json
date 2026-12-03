@@ -9,11 +9,7 @@
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/puppeteer/puppeteer-test.js",
-    "deploy": "bash scripts/deploy.sh",
-    "start-tests": "node tests/start-and-test.js",
-    "run-puppeteer-test": "./tests/puppeteer/run-puppeteer-test.sh",
-    "test:manual": "npm run dev"
+    "deploy": "bash scripts/deploy.sh"
   },
   "keywords": [
     "kiosk",

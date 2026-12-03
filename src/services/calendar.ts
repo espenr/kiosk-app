@@ -5,7 +5,7 @@
  * keeping sensitive credentials server-side.
  */
 
-const BACKEND_API = import.meta.env.DEV ? 'http://localhost:3001' : '';
+const BACKEND_API = ''; // same origin: Vite proxies /api in dev, nginx on the Pi
 
 export interface CalendarEvent {
   id: string;
