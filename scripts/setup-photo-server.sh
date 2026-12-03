@@ -48,7 +48,7 @@ find_nginx_src() {
 # Fail before touching anything if the nginx site cannot be installed.
 NGINX_SRC=""
 if command -v nginx &> /dev/null && ! NGINX_SRC="$(find_nginx_src)"; then
-    echo "ERROR: docker/pi/nginx-kiosk.conf not found (release tarballs do not ship docker/)."
+    echo "ERROR: docker/pi/nginx-kiosk.conf not found (releases before this change did not ship it)."
     echo "Copy it from a checkout and re-run with NGINX_CONF_SRC, e.g.:"
     echo "  scp docker/pi/nginx-kiosk.conf pi@kiosk.local:/tmp/"
     echo "  sudo NGINX_CONF_SRC=/tmp/nginx-kiosk.conf bash $SCRIPT_DIR/setup-photo-server.sh"

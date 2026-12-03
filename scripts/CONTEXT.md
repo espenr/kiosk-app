@@ -47,9 +47,6 @@ The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv
 | TV schedule or CEC | `systemd/tv-*`, `tv-control.sh`, `setup-units.sh` | everything else |
 | Setting up a new Pi | `../docs/pi-operations.md` first | — |
 
-## Known gaps
-- `setup-photo-server.sh` installs `../docker/pi/nginx-kiosk.conf` as `/etc/nginx/sites-enabled/default`, but release tarballs do not ship `docker/`. On a Pi set up from a release, copy the file over and pass `NGINX_CONF_SRC=/path`. That file also lacks the live Pi's `listen [::]:80 default_server`.
-
 ## If it's not here
 | The task is really about | Go to |
 |---|---|

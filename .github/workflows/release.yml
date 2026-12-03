@@ -74,6 +74,7 @@ jobs:
           cp server/package.json server/package-lock.json release-staging/server/
           cp package.json release-staging/
           cp -r scripts release-staging/
+          mkdir -p release-staging/docker/pi && cp docker/pi/nginx-kiosk.conf release-staging/docker/pi/
           echo "${{ steps.version.outputs.version }}" > release-staging/VERSION
           tar -czvf kiosk-app.tar.gz -C release-staging .
 
