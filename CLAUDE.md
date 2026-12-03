@@ -426,7 +426,7 @@ sudo journalctl -u tv-on.service
 ### Notes
 - Uses `cec-utils` package (cec-client command)
 - CEC must be enabled in TV settings (Philips: EasyLink, Samsung: Anynet+, Sony: Bravia Sync, etc.)
-- Timers use `Persistent=true` to run missed executions on next boot
+- Timers have no `Requires=` (that started tv-off.service at every boot) and `Persistent=false` (no boot-time catch-up; `tv-boot-on.service` turns the TV on at boot)
 - Kiosk service continues running when TV is off (Chromium stays active)
 
 ## Mouse Cursor Hiding (Unclutter Service)

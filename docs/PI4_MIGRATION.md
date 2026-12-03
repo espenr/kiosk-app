@@ -195,6 +195,15 @@ Everything after that step never ran: the browser refresh, `verify_deployment` a
 21 releases had piled up. Fixed to `wait_count=$((wait_count + 1))`. The fixed script was also copied into the
 live release on the Pi, because the updater runs the *current* release's copy.
 
+### 4b. TV in standby after boot (2026-12-03)
+
+After the 19:11 reboot the TV went to standby: `tv-boot-on` turned it on at 19:11:08–14, then `tv-off.service`
+sent OFF at 19:11:18. Cause: both `tv-off.timer` and `tv-on.timer` had `Requires=tv-*.service` in `[Unit]`, so
+starting the timer at boot also started the service. Whether the TV ended up on or off depended on which CEC
+call won the adapter (`errno=16` = busy). Fixed: `Requires=` removed, and `Persistent=false` (a missed 23:30/06:00
+would otherwise also race at boot, and the Pi has no RTC). Installed to `/etc/systemd/system/` by hand (system
+units are not synced by the updater). Verified: restarting the timers no longer runs `tv-off.service`.
+
 ---
 
 ## 5. Repo changes once the rename works

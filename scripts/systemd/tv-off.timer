@@ -1,10 +1,10 @@
 [Unit]
 Description=Turn TV Off at 23:30 Daily
-Requires=tv-off.service
 
 [Timer]
 OnCalendar=*-*-* 23:30:00
-Persistent=true
+# No catch-up at boot: tv-boot-on.service handles boot, and the Pi has no RTC
+Persistent=false
 
 [Install]
 WantedBy=timers.target
