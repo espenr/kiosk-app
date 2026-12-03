@@ -93,7 +93,8 @@ interface ConfigContextType {
   updateTransport: (transport: Partial<KioskConfig['transport']>) => void;
   isConfigured: boolean;
   isServerBacked: boolean;
-  syncWithServer: () => Promise<void>;
+  /** force: sync even while isDirty, e.g. right after a successful PIN save */
+  syncWithServer: (options?: { force?: boolean }) => Promise<void>;
   setIsDirty: (dirty: boolean) => void; // Blocks auto-save during user editing
 }
 
@@ -532,9 +533,9 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   };
 
   // Sync config from server (respects dirty flag to avoid overwriting user edits)
-  const syncWithServer = async () => {
+  const syncWithServer = async ({ force = false }: { force?: boolean } = {}) => {
     // Block sync during user editing to prevent race conditions
-    if (isDirty) {
+    if (isDirty && !force) {
       console.log('[ConfigContext] Skipping sync (user is editing)');
       return;
     }

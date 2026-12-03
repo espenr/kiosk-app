@@ -104,8 +104,11 @@ export function SettingsPage() {
 
       await updateConfig(config, pin);
 
-      // Sync with ConfigContext to get latest server config
-      await syncWithServer();
+      // Sync ConfigContext with what was just saved. Forced: isDirty is still true
+      // here, and a skipped sync would leave the context on the config it loaded
+      // at mount, which auto-save then writes back over this save once isDirty
+      // is cleared below.
+      await syncWithServer({ force: true });
 
       // Update localStorage to match server (prevents stale data on next reload)
       saveToStorage(STORAGE_KEYS.CONFIG, config);
