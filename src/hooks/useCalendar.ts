@@ -14,6 +14,8 @@ interface UseCalendarResult {
 const CACHE_DURATION = 15 * 60 * 1000;
 // Refresh calendar every 15 minutes
 const REFRESH_INTERVAL = 15 * 60 * 1000;
+// Retry after a failed fetch
+const ERROR_RETRY_INTERVAL = 60 * 1000;
 
 let cachedEvents: CalendarEvent[] = [];
 let cacheTimestamp = 0;
@@ -104,6 +106,17 @@ export function useCalendar(): UseCalendarResult {
 
     return () => clearInterval(interval);
   }, [fetchData, isConfigured]);
+
+  // Retry sooner after a failed fetch (e.g. clock not yet synced after boot)
+  useEffect(() => {
+    if (!isConfigured || !error) return;
+
+    const timeout = setTimeout(() => {
+      fetchData(true);
+    }, ERROR_RETRY_INTERVAL);
+
+    return () => clearTimeout(timeout);
+  }, [error, fetchData, isConfigured]);
 
   const refresh = useCallback(() => {
     fetchData(true);

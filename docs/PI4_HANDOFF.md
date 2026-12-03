@@ -26,19 +26,15 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
   - releasen `v2026.11.14.158`
   - `throttled=0x0`
   - ingen I/O-feil
-- **Det vi venter på:** en micro-HDMI-til-HDMI-kabel eller -adapter. Pi 4 har ikke vanlig HDMI, så TV-en er ikke koblet til ennå. Pi-en ble slått av pent med `poweroff`.
+- **TV tilkoblet (2026-12-03):** skjerm, rotasjon og CEC av/på er verifisert. Klokkeproblem ved oppstart er fikset, se §3b i `PI4_MIGRATION.md`.
 - **SSH:** `ssh pi@192.168.50.37` eller `ssh pi@pi.local`.
   - Nøkkelen på dev-maskinen er lagt inn på kortet. Kortet godkjente bare en eldre nøkkel.
   - `sudo` krever ikke passord. Passordet til `pi` er ukjent.
 - **Backup:** `~/kiosk-sd-2026-11-14.img` med `.sha256` er kontrollert og urørt.
-- **Git:** statusoppdateringen i disse to dokumentene er ikke committet eller pushet ennå. Husk at hver push til `main` lager en release.
+- **Git:** husk at hver push til `main` lager en release.
 
 ## Neste steg
-1. Koble TV-en til **HDMI0** med kabelen eller adapteren. TV-en bør være på når Pi-en starter. Sjekk så:
-   - `DISPLAY=:0 xrandr -q`: rotasjon og oppløsning
-   - et skjermbilde med `scrot`
-   - CEC med `tv-control.sh status/on/off`
-   - om Chromium må startes på nytt: `systemctl --user restart kiosk`
+1. ~~Koble til TV-en og sjekk skjerm, rotasjon og CEC~~: gjort 2026-12-03.
 2. Oppgrader kjernen etter at skjermen er bekreftet: v8 6.12.47 → 6.12.62 er tilgjengelig.
 3. Følg §4 for å bytte navn til `kiosk`. Slå av cloud-init først.
 4. Følg §5 for repo-endringene. IP-en er nå avgjort: **`.37`**. Nytt punkt: oppryddingen av releaser i `auto-update.sh`, siden det lå 21 gamle på Pi-en.
@@ -47,7 +43,7 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
 
 ## Åpne spørsmål
 - ~~Riktig IP-adresse~~: avgjort, det blir **`.37`** (reservert 2026-12-03).
-- **CEC-port og HDMI-navn på Pi 4:** må verifiseres på enheten. Eventuelle rettelser skal inn i repoet, ikke gjøres direkte på Pi-en, fordi auto-updateren overskriver dem.
+- ~~CEC-port og HDMI-navn på Pi 4~~: avgjort. `HDMI-1` og `/dev/cec0`, som standardvalget til `cec-client` treffer. Ingen endring trengs.
 - **Om `--disable-gpu` kan fjernes:** må testes på enheten.
 - **Om docs-omleggingen fra `stale-docs-restructure` skal gjøres på nytt:** utsatt.
 

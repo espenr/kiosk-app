@@ -1,10 +1,10 @@
 # Pi 4 Migration
 
 **Started:** 2026-11-14
-**Status (2026-12-03):** The Pi 4 is running headless from the **original card** at **`192.168.50.37`** (Wi-Fi,
-DHCP reservation), still named `pi` / `pi.local`. §3 checks all pass, except the display: **waiting for a
-micro-HDMI → HDMI cable/adapter**, so no TV has been connected yet. Results: [§3a](#3a-first-boot-log-2026-12-03).
-Next step: connect the TV, then check the display, rotation and CEC (§3), then rename (§4).
+**Status (2026-12-03):** The Pi 4 runs the dashboard on the TV from the **original card** at **`192.168.50.37`**
+(Wi-Fi, DHCP reservation). All §3 checks pass, including display, rotation and CEC. Results: [§3a](#3a-first-boot-log-2026-12-03).
+A boot-time clock problem was found and fixed ([§3b](#3b-boot-clock-fix-2026-12-03)).
+Next step: rename to `kiosk` (§4), then the repo changes (§5).
 Backup: `~/kiosk-sd-2026-11-14.img` (+ `.sha256`) on the dev machine, verified 2026-11-14.
 Session context and open questions: [`PI4_HANDOFF.md`](PI4_HANDOFF.md).
 
@@ -70,7 +70,7 @@ sudo umount /mnt/kiosk-img && sudo losetup -d $LOOP
 
 ## 2. Hardware checklist
 
-- [ ] **Micro-HDMI** cable to the TV, in **HDMI0** (the port next to USB-C). **Not yet bought** (2026-12-03): the Pi 4 has no full-size HDMI.
+- [x] **Micro-HDMI** cable to the TV, in **HDMI0** (the port next to USB-C). Connected 2026-12-03, shows up as `HDMI-1` / `HDMI-A-1`.
 - [x] **USB-C supply, 5 V / 3 A** (the official 15 W one). `get_throttled=0x0`
 - [ ] **Cooling** (heatsink or case), because it runs 24/7
 - [x] **Leave the USB Wi-Fi dongle unplugged** and use the onboard Wi-Fi. Otherwise the interface names can swap.
@@ -116,8 +116,8 @@ Booted the **original card** (not a copy), since the backup image is verified. E
 | Services | all system and user units active, no failed units. Chromium starts (`--disable-gpu` still set) |
 | Backend | `/api/health` OK, calendar returns events, photos 113/113 after a cold cache fill (~2 min) |
 | Updater | already pulled `v2026.11.14.158`. **21 old releases** in `/var/www/kiosk-releases`, though only 3 should be kept: the cleanup in `auto-update.sh` apparently isn't working (not investigated) |
-| CEC | `/dev/cec0` and `/dev/cec1` exist, not tested yet |
-| Display | **not tested**: no TV connected, `HDMI-1`/`HDMI-2` disconnected, X at 320x200 |
+| CEC | `/dev/cec0` talks to the TV; `/dev/cec1` (unused port) fails with `errno=64`. `cec-client` without a device picks `cec0`, so `tv-control.sh` needs no change. `tv-control.sh off` → `standby`, `on` → `on` (tested 2026-12-03) |
+| Display | TV on HDMI0: `HDMI-1 connected primary 1080x1920 left`, 1920x1080@60 mode. Dashboard renders rotated with all sections (tested 2026-12-03) |
 | Kernel | `linux-image-rpi-v8` 6.12.47 installed, **6.12.62 available** (the v8 lag is gone). Upgrade after the display is confirmed |
 
 **Network:**
@@ -132,6 +132,23 @@ Booted the **original card** (not a copy), since the backup image is verified. E
 - The `pi` password is unknown. Passwordless sudo works.
 - Host key: ED25519 `SHA256:ys/TeRXs9Cso6xnDSgrpk/8kGtWX61HvHNw+ZRZBzWA`, matching the backup. It is in `known_hosts` for `.37`, `.41` and `pi.local`.
 - The `pi` password hash was exposed in a chat session. Change the password (`sudo passwd pi`) if it is reused anywhere.
+
+### 3b. Boot clock fix (2026-12-03)
+
+The Pi has no RTC, and `fake-hwclock` is not installed. At boot the clock resumes from systemd-timesyncd's saved
+time, which can be hours off. After the first boot with the TV, the clock read 10:48 until NTP synced at 18:55.
+Chromium had already started, so the calendar request failed with
+`invalid_grant ... Token must be a short-lived token ... Check your iat and exp values`. The dashboard showed
+"Kunne ikke hente kalenderdata" and a stale weather forecast until a manual Ctrl+F5.
+
+Fix:
+- `scripts/wait-for-time-sync.sh` waits for `NTPSynchronized=yes` (at most 90 s, then starts anyway).
+- `scripts/systemd/kiosk.service` runs it as `ExecStartPre=-…` (the `-` means a missing script never blocks the kiosk), with `TimeoutStartSec=180`.
+- `src/hooks/useCalendar.ts` retries 60 s after a failed fetch instead of waiting for the 15-minute refresh.
+
+The updated `kiosk.service` was copied to `~/.config/systemd/user/` by hand (releases don't install user units).
+After a reboot, the journal showed `Clock synchronized after 1s`, and the calendar loaded with no error. The long-offline case (clock
+hours off) has not been reproduced yet.
 
 ### Pi 4 adjustments
 - **`--disable-gpu`** in `kiosk.service`: try removing it on the Pi 4. Treat it as an experiment and keep it out if rendering is stable.
