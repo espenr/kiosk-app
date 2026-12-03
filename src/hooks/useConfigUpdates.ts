@@ -3,7 +3,8 @@
  *
  * Establishes a persistent SSE connection to receive instant config update
  * notifications from the server. Automatically reconnects on failure with
- * exponential backoff.
+ * exponential backoff (1 s doubling to 10 s). `connected` is true only while
+ * the stream is open, so callers can run a fallback (polling) when it is not.
  */
 
 import { useEffect, useState, useRef } from 'react';
@@ -19,6 +20,7 @@ interface UseConfigUpdatesOptions {
 }
 
 interface UseConfigUpdatesResult {
+  /** True while the SSE stream is open */
   connected: boolean;
 }
 
@@ -44,6 +46,17 @@ export function useConfigUpdates({
       console.log('[ConfigUpdates] SSE disabled');
       return;
     }
+
+    const scheduleReconnect = () => {
+      const delay = Math.min(backoffDelayRef.current, MAX_BACKOFF_MS);
+      console.log(`[ConfigUpdates] Reconnecting in ${delay}ms...`);
+
+      reconnectTimeoutRef.current = window.setTimeout(() => {
+        reconnectTimeoutRef.current = null;
+        backoffDelayRef.current = Math.min(backoffDelayRef.current * 2, MAX_BACKOFF_MS);
+        connect();
+      }, delay);
+    };
 
     const connect = () => {
       try {
@@ -78,19 +91,17 @@ export function useConfigUpdates({
           console.error('[ConfigUpdates] SSE connection error');
           setConnected(false);
           eventSource.close();
+          if (eventSourceRef.current === eventSource) {
+            eventSourceRef.current = null;
+          }
 
           // Reconnect with exponential backoff
-          const delay = Math.min(backoffDelayRef.current, MAX_BACKOFF_MS);
-          console.log(`[ConfigUpdates] Reconnecting in ${delay}ms...`);
-
-          reconnectTimeoutRef.current = window.setTimeout(() => {
-            backoffDelayRef.current = Math.min(backoffDelayRef.current * 2, MAX_BACKOFF_MS);
-            connect();
-          }, delay);
+          scheduleReconnect();
         };
       } catch (err) {
         console.error('[ConfigUpdates] Failed to create EventSource:', err);
         setConnected(false);
+        scheduleReconnect();
       }
     };
 
@@ -107,6 +118,7 @@ export function useConfigUpdates({
         window.clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = null;
       }
+      setConnected(false);
     };
   }, [enabled]); // Only depend on 'enabled', not 'onUpdate'
 

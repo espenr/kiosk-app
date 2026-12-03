@@ -270,10 +270,16 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     });
   }, [sseEnabled, isAdminRoute, isServerBacked, currentPath]);
 
-  useConfigUpdates({
+  const { connected: sseConnected } = useConfigUpdates({
     onUpdate: handleConfigUpdate,
     enabled: sseEnabled,
   });
+
+  // Latest lastModified for the polling fallback, without restarting its timer on every change
+  const lastModifiedRef = useRef(config.lastModified || 0);
+  useEffect(() => {
+    lastModifiedRef.current = config.lastModified || 0;
+  }, [config.lastModified]);
 
   // Try to load from server on mount
   useEffect(() => {
@@ -359,12 +365,10 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     loadFromServer();
   }, []);
 
-  // Poll for config updates on dashboard (not on admin routes)
+  // Polling fallback on the dashboard: runs every 10 s only while SSE is not
+  // connected. When SSE (re)connects, check once to catch updates missed meanwhile.
   useEffect(() => {
-    const currentPath = window.location.pathname;
-    const isAdminRoute = currentPath.startsWith('/admin');
-
-    // Only poll on dashboard, not in admin
+    // Only on dashboard, not in admin
     if (isAdminRoute || !isServerBacked) {
       return;
     }
@@ -375,7 +379,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       try {
         const publicConfig = await getPublicConfig();
         const serverTimestamp = (publicConfig as Partial<KioskConfig>).lastModified || 0;
-        const currentTimestamp = config.lastModified || 0;
+        const currentTimestamp = lastModifiedRef.current;
 
         console.log('[ConfigContext] Polling for updates', {
           current: currentTimestamp,
@@ -410,9 +414,15 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    if (sseConnected) {
+      pollForUpdates();
+      return;
+    }
+
+    console.log('[ConfigContext] SSE not connected, polling every 10 s as fallback');
     const intervalId = setInterval(pollForUpdates, pollInterval);
     return () => clearInterval(intervalId);
-  }, [config.lastModified, isServerBacked]);
+  }, [isAdminRoute, isServerBacked, sseConnected]);
 
   // Save to localStorage when config changes (fallback only)
   useEffect(() => {

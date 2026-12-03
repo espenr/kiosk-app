@@ -30,7 +30,7 @@ The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part o
 
 ## Config and state
 - `ConfigContext` starts from localStorage (`kiosk-app:config`) plus defaults. On the dashboard it then loads `/api/config/public`. On admin routes it loads `/api/config`, which requires authentication.
-- Once config comes from the server, the dashboard follows SSE on `/api/config/updates` **and** polls every 10 s; both always run. The admin UI auto-saves to `PATCH /api/config/auto`, debounced by 1 s.
+- Once config comes from the server, the dashboard follows SSE on `/api/config/updates` (`useConfigUpdates`, reconnects with backoff 1 s → 10 s and exposes `connected`). Polling `/api/config/public` every 10 s runs **only while SSE is not connected**; each time SSE (re)connects, one catch-up check runs. The admin UI auto-saves to `PATCH /api/config/auto`, debounced by 1 s.
 - `main.tsx` → `utils/versionBootstrap.ts`: if `/api/version` differs from the stored version, it clears localStorage before mounting.
 
 ## Resilience (each piece stands alone)
