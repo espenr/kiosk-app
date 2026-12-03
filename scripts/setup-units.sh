@@ -1,8 +1,10 @@
 #!/bin/bash
 #
-# Install the kiosk's systemd units on the Pi. Run once on a fresh Pi, and
-# again after changing any unit under scripts/systemd/ (releases do not
-# reinstall them). Safe to re-run: unchanged files are left alone.
+# Install the kiosk's systemd units on the Pi. Run once on a fresh Pi (it
+# enables the units and checks lingering), and again after changing a system
+# unit (tv-on/tv-off). The user units are also kept in step by auto-update.sh
+# (sync_user_units) on every deploy, so a user-unit change needs no re-run.
+# Safe to re-run: unchanged files are left alone.
 #
 #   System units (sudo):  tv-on/tv-off .service + .timer -> /etc/systemd/system,
 #                         daemon-reload, enable --now the two timers
@@ -35,6 +37,17 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 for unit in "${SYSTEM_UNITS[@]}" "${USER_UNITS[@]}"; do
     if [[ ! -f "$UNIT_SRC/$unit" ]]; then
         echo "ERROR: $UNIT_SRC/$unit not found"
+        exit 1
+    fi
+done
+
+# A timer with Requires=<its service> starts that service as soon as the timer
+# starts, so "enable --now" would fire tv-off right away (fixed in 007ced23).
+# Refuse to install timers that still have it.
+for timer in "${SYSTEM_ENABLE[@]}"; do
+    if grep -q '^Requires=' "$UNIT_SRC/$timer"; then
+        echo "ERROR: $UNIT_SRC/$timer has Requires=; enabling it would start its service now."
+        echo "       Remove the Requires= line first."
         exit 1
     fi
 done

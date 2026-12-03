@@ -2,7 +2,7 @@
 Rot: ../CLAUDE.md
 
 ## What this is
-Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Two exceptions: the user units under `~/.config/systemd/user/` and the system units in `/etc/systemd/system/` are copies that **releases do not reinstall**. After changing one of them, run `setup-units.sh` on the Pi as `pi`.
+Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Units are copies outside that folder: `auto-update.sh` (`sync_user_units`) copies the user units `kiosk`, `tv-boot-on` and `unclutter` into `~/.config/systemd/user/` on every deploy and runs `daemon-reload` (they take effect at the next restart or boot). The system units in `/etc/systemd/system/` (`tv-on`/`tv-off`) are **not reinstalled by releases**: after changing one, run `setup-units.sh` on the Pi as `pi`. `setup-units.sh` is also the first-install step that enables all units and checks lingering.
 
 ## How a change reaches the TV
 1. A push to `main` starts `../.github/workflows/release.yml`: typecheck, lint, build, then `kiosk-app.tar.gz`, released as `vYYYY.MM.DD.<commit count>`.
@@ -10,7 +10,7 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
    - polls the latest GitHub release of `espenr/kiosk-app`
    - unpacks it to `/var/www/kiosk-releases/<ver>/` and carries `.env` over
    - switches the `/var/www/kiosk` symlink
-   - restarts `kiosk-photos`, waits for `localhost:3001/api/health`, then sends Ctrl+F5 to Chromium with `xdotool`
+   - restarts `kiosk-photos`, waits for `localhost:3001/api/health`, syncs the user units, then sends Ctrl+F5 to Chromium with `xdotool`
    - keeps 3 releases
 3. Manual alternative: `npm run deploy` (`deploy.sh`) rsyncs a local build into the live release.
 
@@ -21,7 +21,6 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `deploy.sh`, `setup-deploy.sh` | dev | Manual deploy; SSH key setup |
 | `kiosk-service.sh` | dev | Remote control over SSH: `status`, `logs`, `restart`, `verify`, `backend-*`, cursor commands |
 | `refresh-tv.sh`, `verify-pi-config.sh` | dev | Hard-refresh the TV; quick Pi checks |
-
 | `pi-emulator.sh` | dev | Docker Pi emulator, see `../docker/pi/README.md` |
 | `auto-update.sh` | Pi | `update`, `rollback`, `status`; log `/var/log/kiosk-updater.log` |
 | `kiosk-updater.service` + `.timer` | Pi, system | Runs the updater |
@@ -33,8 +32,8 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `wait-for-time-sync.sh` | Pi | Waits up to 90 s for NTP (the Pi has no RTC) |
 | `kiosk-admin` | Pi | `reset-pin`, `factory-reset`, `status` (installed by `setup-admin.sh`) |
 | `setup-photo-server.sh` | Pi, once | Installs `kiosk-photos.service` and the nginx site from `../docker/pi/nginx-kiosk.conf` (backup to `/etc/nginx/kiosk-backup/`, `nginx -t`, restore on failure) |
-| `setup-auto-deploy.sh` | Pi, once | Releases dir, updater units, `/etc/sudoers.d/kiosk-updater` (exactly the `sudo` commands in `auto-update.sh`, checked with `visudo -cf`) and `logrotate/kiosk-updater` → `/etc/logrotate.d/`. **Adding a `sudo` call to `auto-update.sh` means adding it to the sudoers list here too** |
-| `setup-units.sh` | Pi, as `pi` | Installs the tv-on/tv-off units into `/etc/systemd/system` (sudo) and enables the timers; installs `kiosk`, `tv-boot-on`, `unclutter` into `~/.config/systemd/user` and enables them. Idempotent; re-run after changing a unit |
+| `setup-auto-deploy.sh` | Pi, once | Releases dir, updater units, `/etc/sudoers.d/kiosk-updater` (exactly the `sudo` commands in `auto-update.sh`, checked with `visudo -cf`) and `logrotate/kiosk-updater` → `/etc/logrotate.d/` (weekly, keep 4, `create 0644 pi pi`). **Adding a `sudo` call to `auto-update.sh` means adding it to the sudoers list here too** |
+| `setup-units.sh` | Pi, as `pi` | First install: tv-on/tv-off units into `/etc/systemd/system` (sudo) and enables the timers; `kiosk`, `tv-boot-on`, `unclutter` into `~/.config/systemd/user` and enables them; warns if lingering is off. Idempotent; re-run after changing a tv-on/tv-off unit (user units are synced by `auto-update.sh`) |
 | `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
 | `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
 

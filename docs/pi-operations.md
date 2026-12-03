@@ -16,7 +16,9 @@ A runbook for the kiosk Pi. It was checked against the live Pi on 2026-12-03: Ra
 | TV power | `tv-on.timer` 06:00, `tv-off.timer` 23:30 (system); `tv-boot-on.service` (user) |
 
 ## Units
-As `pi`, run `bash /var/www/kiosk/scripts/setup-units.sh`. It installs the tv-on/tv-off units into `/etc/systemd/system` and enables the timers, and installs `kiosk`, `tv-boot-on` and `unclutter` into `~/.config/systemd/user` and enables them. Releases do not reinstall units, so re-run it after changing anything in `scripts/systemd/`; unchanged files are skipped.
+On a fresh Pi, as `pi`, run `bash /var/www/kiosk/scripts/setup-units.sh`. It installs the tv-on/tv-off units into `/etc/systemd/system` and enables the timers, installs `kiosk`, `tv-boot-on` and `unclutter` into `~/.config/systemd/user` and enables them, and warns if lingering is off. Unchanged files are skipped.
+
+After that, each deploy keeps the user units in step: `auto-update.sh` (`sync_user_units`) copies changed `kiosk`, `tv-boot-on` and `unclutter` units into `~/.config/systemd/user` and runs `systemctl --user daemon-reload`; they take effect at the next restart or boot. The system units are not reinstalled by releases, so re-run `setup-units.sh` after changing `tv-on`/`tv-off`.
 
 ## OS configuration the repo does not manage
 To rebuild a Pi, reproduce these by hand:
