@@ -53,6 +53,11 @@ This data lives outside the repo and outside the releases. Losing it means runni
 - **Sessions** are in memory, so a restart logs out the admin. After 5 failed PIN attempts from one IP, that IP is locked out for 5 min.
 - `.env` is parsed by hand, and existing env vars win. The first match wins: `../../.env` relative to `dist/`, then `server/.env`, then `/var/www/kiosk/.env`.
 
+## Deliberate choices
+These look like gaps but are accepted for a single-family home LAN; don't "fix" them without a reason.
+- `GET /api/calendar/events` and `GET /api/config/updates` (SSE) need no session. The TV's Chromium has no login, and the data is only visible on the local network.
+- `config.internal.json` is plaintext. The server must read the calendar service-account key at boot without a PIN; encrypting it with the machine secret stored next to it would add no real protection.
+
 ## If it's not here
 | The task is really about | Go to |
 |---|---|
