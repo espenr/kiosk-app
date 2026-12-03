@@ -19,6 +19,12 @@ STAGING_DIR="$RELEASES_DIR/staging"
 DATA_DIR="/var/www/kiosk-data"  # Shared data directory (persists across deployments)
 MAX_VERSIONS=3  # Keep last N versions for rollback
 LOG_FILE="/var/log/kiosk-updater.log"
+USER_UNIT_DIR="$HOME/.config/systemd/user"
+USER_UNITS=(kiosk.service tv-boot-on.service unclutter.service)  # from scripts/systemd/
+
+# kiosk-updater runs as a system service (User=pi) without a user session
+# environment; systemctl --user needs this to reach the user manager.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -111,6 +117,44 @@ cleanup_old_versions() {
     fi
 }
 
+# Copy changed user units (kiosk, tv-boot-on, unclutter) from the active release
+# into ~/.config/systemd/user and reload. Never restarts anything: changes take
+# effect at the next service restart or boot. Never fails the deployment.
+sync_user_units() {
+    local src_dir="$CURRENT_LINK/scripts/systemd"
+    local changed=0
+    local unit
+
+    mkdir -p "$USER_UNIT_DIR" 2>/dev/null || { warn "Cannot create $USER_UNIT_DIR, skipping unit sync"; return 0; }
+
+    for unit in "${USER_UNITS[@]}"; do
+        if [[ ! -f "$src_dir/$unit" ]]; then
+            warn "User unit $unit not in release, skipping"
+            continue
+        fi
+        if cmp -s "$src_dir/$unit" "$USER_UNIT_DIR/$unit"; then
+            continue
+        fi
+        if cp "$src_dir/$unit" "$USER_UNIT_DIR/$unit"; then
+            log "Updated user unit: $unit"
+            changed=$((changed + 1))
+        else
+            warn "Failed to copy user unit $unit"
+        fi
+    done
+
+    if [[ $changed -gt 0 ]]; then
+        if systemctl --user daemon-reload 2>/dev/null; then
+            log "Reloaded user units ($changed changed, active at next restart)"
+        else
+            warn "systemctl --user daemon-reload failed; run it manually"
+        fi
+    else
+        log "User units up to date"
+    fi
+    return 0
+}
+
 restart_services() {
     log "Restarting kiosk services..."
 
@@ -147,6 +191,8 @@ restart_services() {
     if ! $backend_ready; then
         error "Backend failed to become ready after ${max_wait}s. Check: sudo journalctl -u kiosk-photos -n 50"
     fi
+
+    sync_user_units
 
     # Ensure unclutter service is running (hide cursor)
     if systemctl --user is-active --quiet kiosk.service; then

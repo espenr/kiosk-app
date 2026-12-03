@@ -6,8 +6,8 @@
 set -euo pipefail
 
 PI_USER="pi"
-PI_MDNS="pi.local"
-PI_IP="192.168.50.37"
+PI_MDNS="${PI_MDNS:-kiosk.local}"
+PI_IP="${PI_IP:-192.168.50.37}"
 PI_DIR="/var/www/kiosk"
 
 echo "=== Kiosk App - Deploy Setup ==="
@@ -44,7 +44,7 @@ elif ssh -o ConnectTimeout=3 -o BatchMode=yes "$PI_USER@$PI_IP" "echo ok" &>/dev
   echo "  Static IP ($PI_IP): OK"
   echo ""
   echo "  Tip: Install avahi on the Pi so mDNS works from any machine:"
-  echo "    ssh espen@$PI_IP 'sudo apt-get install -y avahi-daemon && sudo systemctl enable avahi-daemon'"
+  echo "    ssh pi@$PI_IP 'sudo apt-get install -y avahi-daemon && sudo systemctl enable avahi-daemon'"
 else
   echo "  mDNS ($PI_MDNS): failed"
   echo "  Static IP ($PI_IP): failed"
@@ -86,7 +86,7 @@ if ssh -o ConnectTimeout=3 "$PI_USER@$PI_HOST" "test -d $PI_DIR" &>/dev/null; th
 else
   echo "  $PI_DIR: does not exist"
   echo "  Create it on the Pi:"
-  echo "    ssh espen@$PI_HOST 'sudo mkdir -p $PI_DIR && sudo chown pi:pi $PI_DIR'"
+  echo "    ssh pi@$PI_HOST 'sudo mkdir -p $PI_DIR && sudo chown pi:pi $PI_DIR'"
   exit 1
 fi
 

@@ -1,0 +1,10 @@
+# Installed to /etc/logrotate.d/kiosk-updater by scripts/setup-auto-deploy.sh
+/var/log/kiosk-updater.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0644 pi pi
+}

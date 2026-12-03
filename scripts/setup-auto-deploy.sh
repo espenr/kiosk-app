@@ -75,6 +75,10 @@ systemctl daemon-reload
 systemctl enable kiosk-updater.timer
 systemctl start kiosk-updater.timer
 
+# Rotate the updater log (it grew to ~10 MB with no rotation)
+install -m 644 -o root -g root "$SCRIPT_DIR/logrotate/kiosk-updater" /etc/logrotate.d/kiosk-updater
+echo "  Installed /etc/logrotate.d/kiosk-updater"
+
 echo ""
 echo "=========================================="
 echo "Setup Complete!"

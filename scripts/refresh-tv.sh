@@ -4,5 +4,5 @@
 #
 
 echo "Sending hard refresh to TV browser..."
-ssh pi@pi.local 'DISPLAY=:0 xdotool key --clearmodifiers ctrl+F5'
+ssh pi@kiosk.local 'DISPLAY=:0 xdotool key --clearmodifiers ctrl+F5'
 echo "Done!"

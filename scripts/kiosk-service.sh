@@ -4,7 +4,7 @@
 
 set -e
 
-PI_HOST="pi@pi"
+PI_HOST="${PI_HOST:-pi@kiosk.local}"
 
 # Colors for output
 RED='\033[0;31m'
