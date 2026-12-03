@@ -1,10 +1,12 @@
 # Pi 4 Migration
 
 **Started:** 2026-11-14
-**Status:** Waiting for hardware. The repo is synced. **The SD card is backed up and verified** (2026-11-14):
-`~/kiosk-sd-2026-11-14.img` (15,634,268,160 bytes) with `.sha256` on the dev machine. Both filesystems pass a check,
-and `kiosk-data`, `.env`, the user units and the Pi 4 boot files are present. Next step: §2 (hardware) when the Pi arrives;
-§1 can be skipped. Session context and open questions: [`PI4_HANDOFF.md`](PI4_HANDOFF.md).
+**Status (2026-12-03):** The Pi 4 is running headless from the **original card** at **`192.168.50.37`** (Wi-Fi,
+DHCP reservation), still named `pi` / `pi.local`. §3 checks all pass, except the display: **waiting for a
+micro-HDMI → HDMI cable/adapter**, so no TV has been connected yet. Results: [§3a](#3a-first-boot-log-2026-12-03).
+Next step: connect the TV, then check the display, rotation and CEC (§3), then rename (§4).
+Backup: `~/kiosk-sd-2026-11-14.img` (+ `.sha256`) on the dev machine, verified 2026-11-14.
+Session context and open questions: [`PI4_HANDOFF.md`](PI4_HANDOFF.md).
 
 The kiosk Pi, a **Raspberry Pi 2 Model B** with a USB Wi-Fi dongle, died on **2026-10-11**. It rebooted at
 17:28 and 17:56, and its last log line was at 18:59. The replacement is a **Raspberry Pi 4 Model B, 8 GB**.
@@ -68,11 +70,11 @@ sudo umount /mnt/kiosk-img && sudo losetup -d $LOOP
 
 ## 2. Hardware checklist
 
-- [ ] **Micro-HDMI** cable to the TV, in **HDMI0** (the port next to USB-C)
-- [ ] **USB-C supply, 5 V / 3 A** (the official 15 W one)
+- [ ] **Micro-HDMI** cable to the TV, in **HDMI0** (the port next to USB-C). **Not yet bought** (2026-12-03): the Pi 4 has no full-size HDMI.
+- [x] **USB-C supply, 5 V / 3 A** (the official 15 W one). `get_throttled=0x0`
 - [ ] **Cooling** (heatsink or case), because it runs 24/7
-- [ ] **Leave the USB Wi-Fi dongle unplugged** and use the onboard Wi-Fi. Otherwise the interface names can swap.
-- [ ] In the router: reserve an IP for the Pi 4's Wi-Fi MAC address (the old addresses disappear with the Pi 2)
+- [x] **Leave the USB Wi-Fi dongle unplugged** and use the onboard Wi-Fi. Otherwise the interface names can swap.
+- [x] In the router: reserve an IP for the Pi 4's Wi-Fi MAC address. **`88:a2:9e:b5:99:a2` → `192.168.50.37`** (2026-12-03)
 
 ---
 
@@ -101,6 +103,35 @@ cec-client -l
 apt-mark showhold
 apt policy linux-image-rpi-v8   # the v8 kernel is behind v7; check before any full-upgrade
 ```
+
+### 3a. First boot log (2026-12-03)
+
+Booted the **original card** (not a copy), since the backup image is verified. Ethernet was plugged in for the first boot as a fallback.
+
+| Check | Result |
+|---|---|
+| Board / arch | Pi 4 Model B Rev 1.5, `aarch64` kernel, `armhf` userland, 7.6 GiB RAM |
+| Health | 45 °C, `throttled=0x0`. dmesg: only an ext4 orphan cleanup (power pulled), no MMC/I/O errors |
+| Disk | root partition 14 GB, 60 % used (not expanded; the card is 16 GB) |
+| Services | all system and user units active, no failed units. Chromium starts (`--disable-gpu` still set) |
+| Backend | `/api/health` OK, calendar returns events, photos 113/113 after a cold cache fill (~2 min) |
+| Updater | already pulled `v2026.11.14.158`. **21 old releases** in `/var/www/kiosk-releases`, though only 3 should be kept: the cleanup in `auto-update.sh` apparently isn't working (not investigated) |
+| CEC | `/dev/cec0` and `/dev/cec1` exist, not tested yet |
+| Display | **not tested**: no TV connected, `HDMI-1`/`HDMI-2` disconnected, X at 320x200 |
+| Kernel | `linux-image-rpi-v8` 6.12.47 installed, **6.12.62 available** (the v8 lag is gone). Upgrade after the display is confirmed |
+
+**Network:**
+- The onboard Wi-Fi came up on its own. The NetworkManager profile `netplan-wlan0-esole` (SSID `esole`, 5 GHz) is not bound to a MAC or interface.
+- Ethernet is unplugged now, and the Pi runs on Wi-Fi only at `.37`.
+- **Wi-Fi power save is off.** `nmcli con modify netplan-wlan0-esole 802-11-wireless.powersave 2` was persisted to netplan as `wifi.powersave: "2"`. Before the change, ping peaked at 104 ms. After it, the maximum was 8 ms.
+- Fallback: plug in the cable, and the Pi gets `.41` via DHCP.
+
+**SSH access:**
+- The card only authorized an **older** dev-machine key (`SHA256:t1MMnl2L…`).
+- The current key (`SHA256:wLeGD/ni…`, `~/.ssh/id_ed25519`) was added offline to `/home/pi/.ssh/authorized_keys`, with the card mounted on the dev machine (uid 1000 on both). The old key was kept.
+- The `pi` password is unknown. Passwordless sudo works.
+- Host key: ED25519 `SHA256:ys/TeRXs9Cso6xnDSgrpk/8kGtWX61HvHNw+ZRZBzWA`, matching the backup. It is in `known_hosts` for `.37`, `.41` and `pi.local`.
+- The `pi` password hash was exposed in a chat session. Change the password (`sudo passwd pi`) if it is reused anywhere.
 
 ### Pi 4 adjustments
 - **`--disable-gpu`** in `kiosk.service`: try removing it on the Pi 4. Treat it as an experiment and keep it out if rendering is stable.
@@ -137,7 +168,8 @@ What else the rename affects:
 ## 5. Repo changes once the rename works
 
 - [ ] `scripts/deploy.sh` and `scripts/setup-deploy.sh`: today they disagree (`pi` + `.214` vs. `.37`). Make them
-      the same and overridable: `PI_MDNS="${PI_MDNS:-kiosk.local}"`, `PI_IP="${PI_IP:-<reserved IP>}"`
+      the same and overridable: `PI_MDNS="${PI_MDNS:-kiosk.local}"`, `PI_IP="${PI_IP:-192.168.50.37}"` (reserved 2026-12-03)
+- [ ] Fix the release cleanup in `scripts/auto-update.sh`, which should keep only 3 releases. 21 had piled up on the card.
 - [ ] `pi.local` → `kiosk.local` in `CLAUDE.md`, `README.md`, `scripts/refresh-tv.sh`,
       `scripts/verify-pi-config.sh`, `src/**/RecoveryPage.tsx`
 - [ ] Hardware, OS and IP in `docs/architecture/raspberry-pi-infrastructure.md` and on the "Target Device" line in `CLAUDE.md`
