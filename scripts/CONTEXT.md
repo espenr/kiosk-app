@@ -2,7 +2,7 @@
 Rot: ../CLAUDE.md
 
 ## What this is
-Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Two exceptions: the user units under `~/.config/systemd/user/` and the system units in `/etc/systemd/system/` are copies that **releases do not reinstall**. After changing one of them, copy it to the Pi by hand.
+Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Two exceptions: the user units under `~/.config/systemd/user/` and the system units in `/etc/systemd/system/` are copies that **releases do not reinstall**. After changing one of them, run `setup-units.sh` on the Pi as `pi`.
 
 ## How a change reaches the TV
 1. A push to `main` starts `../.github/workflows/release.yml`: typecheck, lint, build, then `kiosk-app.tar.gz`, released as `vYYYY.MM.DD.<commit count>`.
@@ -28,12 +28,13 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `kiosk-photos.service` | Pi, system | Backend: `node server/dist/index.js`, `PORT=3001` |
 | `systemd/kiosk.service` | Pi, user | Chromium `--kiosk http://localhost`. Before start: waits for NTP, clears Chromium Singleton locks, rotates HDMI-1 left, disables DPMS |
 | `systemd/unclutter.service` | Pi, user | Hides the cursor |
-| `systemd/tv-on`/`tv-off` `.timer` + `.service` | Pi, system | TV on at 06:00 and off at 23:30 via `tv-control.sh` (HDMI-CEC). **No installer**: copy them to `/etc/systemd/system/`, then `daemon-reload` and `enable --now` the timers |
+| `systemd/tv-on`/`tv-off` `.timer` + `.service` | Pi, system | TV on at 06:00 and off at 23:30 via `tv-control.sh` (HDMI-CEC). Installed by `setup-units.sh` |
 | `systemd/tv-boot-on.service` | Pi, user | TV on at boot |
 | `wait-for-time-sync.sh` | Pi | Waits up to 90 s for NTP (the Pi has no RTC) |
 | `kiosk-admin` | Pi | `reset-pin`, `factory-reset`, `status` (installed by `setup-admin.sh`) |
 | `setup-photo-server.sh` | Pi, once | Installs `kiosk-photos.service` and the nginx site from `../docker/pi/nginx-kiosk.conf` (backup to `/etc/nginx/kiosk-backup/`, `nginx -t`, restore on failure) |
 | `setup-auto-deploy.sh` | Pi, once | Releases dir, updater units, `/etc/sudoers.d/kiosk-updater` (exactly the `sudo` commands in `auto-update.sh`, checked with `visudo -cf`) and `logrotate/kiosk-updater` → `/etc/logrotate.d/`. **Adding a `sudo` call to `auto-update.sh` means adding it to the sudoers list here too** |
+| `setup-units.sh` | Pi, as `pi` | Installs the tv-on/tv-off units into `/etc/systemd/system` (sudo) and enables the timers; installs `kiosk`, `tv-boot-on`, `unclutter` into `~/.config/systemd/user` and enables them. Idempotent; re-run after changing a unit |
 | `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
 | `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
 
@@ -44,7 +45,7 @@ The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv
 |---|---|---|
 | Release or updater behaviour | `auto-update.sh`, `../.github/workflows/release.yml` | dev scripts |
 | Chromium, rotation, blanking | `systemd/kiosk.service` | updater |
-| TV schedule or CEC | `systemd/tv-*`, `tv-control.sh` | everything else |
+| TV schedule or CEC | `systemd/tv-*`, `tv-control.sh`, `setup-units.sh` | everything else |
 | Setting up a new Pi | `../docs/pi-operations.md` first | — |
 
 ## Known gaps

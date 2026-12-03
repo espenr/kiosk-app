@@ -15,13 +15,14 @@ A runbook for the kiosk Pi. It was checked against the live Pi on 2026-12-03: Ra
 | Cursor | `unclutter.service` (user unit) |
 | TV power | `tv-on.timer` 06:00, `tv-off.timer` 23:30 (system); `tv-boot-on.service` (user) |
 
+## Units
+As `pi`, run `bash /var/www/kiosk/scripts/setup-units.sh`. It installs the tv-on/tv-off units into `/etc/systemd/system` and enables the timers, and installs `kiosk`, `tv-boot-on` and `unclutter` into `~/.config/systemd/user` and enables them. Releases do not reinstall units, so re-run it after changing anything in `scripts/systemd/`; unchanged files are skipped.
+
 ## OS configuration the repo does not manage
 To rebuild a Pi, reproduce these by hand:
 - **LightDM** (`/etc/lightdm/`): `autologin-user=pi`, `autologin-session=LXDE`, `xserver-command=X -s 0 -dpms` (no blanking).
 - **Lingering** for `pi` (`loginctl enable-linger pi`), so the user units start at boot.
 - **GNOME Keyring**: hidden in `~/.config/autostart/` (`gnome-keyring-{pkcs11,secrets,ssh}.desktop` with `Hidden=true`). Chromium also gets `--password-store=basic`. Together they keep the keyring unlock dialog away.
-- **User units** `kiosk`, `tv-boot-on`, `unclutter`: the updater keeps `~/.config/systemd/user/` in sync with `scripts/systemd/`, but enabling them is a one-time manual step: `systemctl --user enable kiosk tv-boot-on unclutter`.
-- **TV timers** have no `Requires=` and use `Persistent=false`, so a boot never runs a missed on/off; `tv-boot-on.service` switches the TV on at boot.
 - **Wi-Fi power save off** (`nmcli … 802-11-wireless.powersave 2`). See `PI4_MIGRATION.md` §3a.
 - Packages: `nginx`, `nodejs`, `chromium`, `unclutter`, `xdotool`, `cec-utils`, `scrot`.
 
