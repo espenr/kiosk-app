@@ -44,7 +44,7 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
 ## Åpne spørsmål
 - ~~Riktig IP-adresse~~: avgjort, det blir **`.37`** (reservert 2026-12-03).
 - ~~CEC-port og HDMI-navn på Pi 4~~: avgjort. `HDMI-1` og `/dev/cec0`, som standardvalget til `cec-client` treffer. Ingen endring trengs.
-- **Om `--disable-gpu` kan fjernes:** må testes på enheten.
+- ~~Om `--disable-gpu` kan fjernes~~: ja, fjernet 2026-12-03 etter 30 min test (CPU ~50 % → ~20 %).
 - **Om docs-omleggingen fra `stale-docs-restructure` skal gjøres på nytt:** utsatt.
 
 ## Merknader for agenten

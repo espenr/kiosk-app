@@ -151,7 +151,8 @@ After a reboot, the journal showed `Clock synchronized after 1s`, and the calend
 hours off) has not been reproduced yet.
 
 ### Pi 4 adjustments
-- **`--disable-gpu`** in `kiosk.service`: try removing it on the Pi 4. Treat it as an experiment and keep it out if rendering is stable.
+- [x] **`--disable-gpu`** removed from `kiosk.service` (2026-12-03). Tested 30 min via a drop-in: Chromium CPU ~20 % vs ~50 % with the flag,
+  temperature unchanged (61–66 °C), no restarts, no GPU errors in the journal, `throttled=0x0`, rendering (blur, glass, transitions) correct.
 - **CEC:** `tv-control.sh` runs `cec-client -s -d 1` without naming a device. If it hits the wrong port, pin
   the device **in the repo** (`scripts/tv-control.sh`). The auto-updater overwrites `/var/www/kiosk/scripts` with each release.
 - **TV in standby at boot:** the last Xorg log shows "HDMI-1 disconnected → 1024x768". `hdmi_force_hotplug` is

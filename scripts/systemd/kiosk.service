@@ -18,7 +18,7 @@ ExecStartPre=/bin/rm -f %h/.config/chromium/SingletonLock %h/.config/chromium/Si
 ExecStartPre=-/bin/sh /var/www/kiosk/scripts/wait-for-time-sync.sh 90
 ExecStartPre=/usr/bin/xrandr --output HDMI-1 --rotate left
 ExecStartPre=/usr/bin/xset s off -dpms
-ExecStart=/usr/bin/chromium     --disable-gpu     --kiosk http://localhost     --noerrdialogs     --disable-infobars     --password-store=basic     --disable-session-crashed-bubble     --disable-features=TranslateUI     --check-for-update-interval=1     --simulate-critical-update
+ExecStart=/usr/bin/chromium     --kiosk http://localhost     --noerrdialogs     --disable-infobars     --password-store=basic     --disable-session-crashed-bubble     --disable-features=TranslateUI     --check-for-update-interval=1     --simulate-critical-update
 Restart=always
 RestartSec=3
 
