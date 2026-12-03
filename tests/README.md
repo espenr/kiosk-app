@@ -33,7 +33,7 @@ npm run typecheck && npm run lint
 ```bash
 npm run deploy
 # Verify deployment to Pi completes successfully
-# Check dashboard loads at http://pi.local/
+# Check dashboard loads at http://kiosk.local/
 ```
 
 ### Integration Testing on Pi
@@ -70,7 +70,7 @@ After deployment, verify each section:
 **Setup Flow:**
 ```bash
 # First time setup
-curl http://pi.local/admin
+curl http://kiosk.local/admin
 # Should show setup code on TV
 # Complete wizard on phone/laptop
 ```
@@ -85,7 +85,7 @@ curl http://pi.local/admin
 **Recovery:**
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 sudo kiosk-admin reset-pin
 # Verify new setup code displayed
 ```
@@ -105,14 +105,14 @@ Currently, the app does not use automated unit/integration tests. The focus is o
 
 1. **TypeScript type checking** - Catches type errors at compile time
 2. **ESLint** - Enforces code quality and consistency
-3. **Manual testing** - Verifies functionality on target device (Pi 2 Model B)
+3. **Manual testing** - Verifies functionality on target device (Pi 4 Model B)
 
 ### Why No Automated Browser Tests?
 
 The previous widget-based architecture used Puppeteer for automated testing. The current fixed-layout architecture is simpler and more stable:
 
 - **Fixed layout** - No dynamic widget positioning to test
-- **Target device specific** - 1080x1920 portrait display on Pi 2 Model B
+- **Target device specific** - 1080x1920 portrait display on Pi 4 Model B
 - **API-driven** - Data from external APIs (harder to mock reliably)
 - **Visual verification needed** - Many issues are visual (layout, styling)
 
@@ -147,20 +147,20 @@ ping 192.168.50.37
 
 ```bash
 # Check photo proxy service on Pi
-ssh pi@pi.local "systemctl status kiosk-photos"
+ssh pi@kiosk.local "systemctl status kiosk-photos"
 
 # Check fallback file exists
-curl http://pi.local/photos.json | jq '.photos | length'
+curl http://kiosk.local/photos.json | jq '.photos | length'
 ```
 
 ### Admin View Not Loading
 
 ```bash
 # Check backend service
-ssh pi@pi.local "systemctl status kiosk-photos"
+ssh pi@kiosk.local "systemctl status kiosk-photos"
 
 # Check Nginx config
-ssh pi@pi.local "sudo nginx -t"
+ssh pi@kiosk.local "sudo nginx -t"
 ```
 
 ## Test Coverage

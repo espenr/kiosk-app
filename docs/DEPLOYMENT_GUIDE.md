@@ -1,10 +1,10 @@
 # Deployment Guide - Raspberry Pi Kiosk
 
-This guide covers deploying the Kiosk Application to a Raspberry Pi 2 Model B.
+This guide covers deploying the Kiosk Application to a Raspberry Pi 4 Model B.
 
 ## Prerequisites
 
-- Raspberry Pi 2 Model B with Raspberry Pi OS Lite installed
+- Raspberry Pi 4 Model B with Raspberry Pi OS Lite installed
 - SSH access configured
 - Network connectivity
 - NGINX installed
@@ -13,7 +13,7 @@ This guide covers deploying the Kiosk Application to a Raspberry Pi 2 Model B.
 
 ```
 ┌─────────────────────────────────────┐
-│    Raspberry Pi 2 Model B (1GB)     │
+│    Raspberry Pi 4 Model B (8GB)     │
 ├─────────────────────────────────────┤
 │  NGINX (serve static files)         │ ~10MB RAM
 │  Node.js (photo proxy)              │ ~30MB RAM
@@ -59,7 +59,7 @@ sudo apt install -y unclutter
 # Install xdotool (for refresh automation if needed)
 sudo apt install -y xdotool
 
-# Install avahi for mDNS (allows resolving pi.local from any LAN machine)
+# Install avahi for mDNS (allows resolving kiosk.local from any LAN machine)
 sudo apt install -y avahi-daemon
 sudo systemctl enable avahi-daemon
 ```
@@ -309,7 +309,7 @@ xdotool key F5' > ~/refresh-browser.sh
 chmod +x ~/refresh-browser.sh
 
 # Add to deployment
-ssh pi@pi.local '~/refresh-browser.sh'
+ssh pi@kiosk.local '~/refresh-browser.sh'
 ```
 
 ## Monitoring and Maintenance

@@ -91,7 +91,7 @@ To verify the fix works:
 
 2. **Monitor next auto-deployment:**
    ```bash
-   ssh pi@pi.local
+   ssh pi@kiosk.local
    sudo journalctl -u kiosk-updater -f
    ```
 

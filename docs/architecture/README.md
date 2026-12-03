@@ -62,7 +62,7 @@ flowchart TB
 | Backend | Node.js (native HTTP) |
 | Web Server | Nginx |
 | Process Manager | systemd |
-| Hardware | Raspberry Pi 2 Model B |
+| Hardware | Raspberry Pi 4 Model B (8 GB) |
 
 ## Key Design Decisions
 

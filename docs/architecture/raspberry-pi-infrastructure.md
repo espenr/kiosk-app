@@ -2,21 +2,22 @@
 
 ## Overview
 
-The kiosk application runs on a Raspberry Pi 2 Model B configured as a dedicated display appliance. This document covers infrastructure setup, service management, deployment procedures, and operational runbooks.
+The kiosk application runs on a Raspberry Pi 4 Model B (8 GB) configured as a dedicated display appliance. This document covers infrastructure setup, service management, deployment procedures, and operational runbooks.
 
-> **2026-11-14:** The Pi 2 below died on 2026-10-11 and is being replaced by a Raspberry Pi 4 (8 GB) with
-> hostname `kiosk`. The tables below describe the old setup. See [`../PI4_MIGRATION.md`](../PI4_MIGRATION.md).
+> **2026-12-03:** The original Pi 2 Model B died on 2026-10-11. The same SD card now runs on a Pi 4, renamed
+> `pi` → `kiosk`. Migration log: [`../PI4_MIGRATION.md`](../PI4_MIGRATION.md).
 
 ## Hardware Specifications
 
 | Component | Specification |
 |-----------|---------------|
-| Model | Raspberry Pi 2 Model B Rev 1.1 |
-| CPU | BCM2835, Quad-core ARM Cortex-A7 @ 900MHz |
-| RAM | 1 GB LPDDR2 |
-| Storage | 64 GB microSD |
-| Network | 2.4GHz 802.11 b/g/n Wi-Fi |
-| Display | 32" TV via HDMI (1080x1920 portrait) |
+| Model | Raspberry Pi 4 Model B Rev 1.5, 8 GB |
+| CPU | BCM2711, Quad-core ARM Cortex-A72 @ 1.8 GHz |
+| RAM | 8 GB LPDDR4 |
+| Storage | 16 GB microSD (root partition 14 GB, not expanded) |
+| Network | Onboard Wi-Fi (5 GHz, power save off); Ethernet as fallback (DHCP `.41`) |
+| Power | Official USB-C 5 V / 3 A |
+| Display | 32" TV via micro-HDMI (HDMI0 → `HDMI-1`), 1080x1920 portrait; CEC via `/dev/cec0` |
 
 ## System Configuration
 
@@ -24,16 +25,16 @@ The kiosk application runs on a Raspberry Pi 2 Model B configured as a dedicated
 
 ```
 Distribution: Raspbian GNU/Linux 12 (bookworm)
-Kernel: 6.12.x armv6l
-Hostname: pi
+Kernel: 6.12.x aarch64 (linux-image-rpi-v8), 32-bit armhf userland
+Hostname: kiosk
 ```
 
 ### Network Configuration
 
 | Interface | Configuration |
 |-----------|---------------|
-| Hostname (mDNS) | `pi.local` |
-| Static IP | `192.168.50.37` |
+| Hostname (mDNS) | `kiosk.local` |
+| Static IP | `192.168.50.37` (DHCP reservation for Wi-Fi MAC `88:a2:9e:b5:99:a2`) |
 | DNS Discovery | Avahi daemon (mDNS/Bonjour) |
 
 ## Service Architecture
@@ -230,10 +231,10 @@ npm run deploy
 # Manual deployment steps
 npm run build
 cd server && npm run build
-rsync -avz dist/ pi@pi.local:/var/www/kiosk/
-rsync -avz server/dist/ pi@pi.local:/var/www/kiosk/server/dist/
-rsync -avz server/package.json pi@pi.local:/var/www/kiosk/server/
-ssh pi@pi.local "cd /var/www/kiosk/server && npm install --omit=dev"
+rsync -avz dist/ pi@kiosk.local:/var/www/kiosk/
+rsync -avz server/dist/ pi@kiosk.local:/var/www/kiosk/server/dist/
+rsync -avz server/package.json pi@kiosk.local:/var/www/kiosk/server/
+ssh pi@kiosk.local "cd /var/www/kiosk/server && npm install --omit=dev"
 ```
 
 ## Initial Setup Procedure
@@ -263,7 +264,7 @@ flowchart TD
 
 ```bash
 # Connect to Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Update system
 sudo apt update && sudo apt upgrade -y
@@ -461,13 +462,13 @@ sudo sync && sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
 
 ```bash
 # Backup configuration
-ssh pi@pi.local "tar -czvf /tmp/kiosk-backup.tar.gz \
+ssh pi@kiosk.local "tar -czvf /tmp/kiosk-backup.tar.gz \
   /var/www/kiosk/.env \
   /etc/nginx/sites-available/kiosk \
   /etc/systemd/system/kiosk-photos.service"
 
 # Download backup
-scp pi@pi.local:/tmp/kiosk-backup.tar.gz ./
+scp pi@kiosk.local:/tmp/kiosk-backup.tar.gz ./
 ```
 
 ### Recovery Procedure
@@ -476,14 +477,14 @@ scp pi@pi.local:/tmp/kiosk-backup.tar.gz ./
 # 1. Reflash SD card with Raspberry Pi OS
 # 2. Configure Wi-Fi and SSH
 # 3. Restore configuration
-scp kiosk-backup.tar.gz pi@pi.local:/tmp/
-ssh pi@pi.local "cd / && sudo tar -xzvf /tmp/kiosk-backup.tar.gz"
+scp kiosk-backup.tar.gz pi@kiosk.local:/tmp/
+ssh pi@kiosk.local "cd / && sudo tar -xzvf /tmp/kiosk-backup.tar.gz"
 
 # 4. Run deployment
 npm run deploy
 
 # 5. Restart services
-ssh pi@pi.local "sudo systemctl daemon-reload && sudo systemctl restart nginx kiosk-photos"
+ssh pi@kiosk.local "sudo systemctl daemon-reload && sudo systemctl restart nginx kiosk-photos"
 ```
 
 ## Resource Monitoring
@@ -556,13 +557,13 @@ chmod 644 /etc/systemd/system/kiosk-photos.service
 # If deployment breaks the app:
 
 # 1. Keep a copy of previous dist
-ssh pi@pi.local "cp -r /var/www/kiosk/assets /var/www/kiosk/assets.bak"
+ssh pi@kiosk.local "cp -r /var/www/kiosk/assets /var/www/kiosk/assets.bak"
 
 # 2. After failed deploy, restore
-ssh pi@pi.local "rm -rf /var/www/kiosk/assets && mv /var/www/kiosk/assets.bak /var/www/kiosk/assets"
+ssh pi@kiosk.local "rm -rf /var/www/kiosk/assets && mv /var/www/kiosk/assets.bak /var/www/kiosk/assets"
 
 # 3. Restart services
-ssh pi@pi.local "sudo systemctl restart nginx kiosk-photos"
+ssh pi@kiosk.local "sudo systemctl restart nginx kiosk-photos"
 ```
 
 ## Contact & Escalation

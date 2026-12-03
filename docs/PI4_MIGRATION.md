@@ -199,15 +199,19 @@ live release on the Pi, because the updater runs the *current* release's copy.
 
 ## 5. Repo changes once the rename works
 
-- [ ] `scripts/deploy.sh` and `scripts/setup-deploy.sh`: today they disagree (`pi` + `.214` vs. `.37`). Make them
-      the same and overridable: `PI_MDNS="${PI_MDNS:-kiosk.local}"`, `PI_IP="${PI_IP:-192.168.50.37}"` (reserved 2026-12-03)
+- [x] `scripts/deploy.sh`, `scripts/setup-deploy.sh` and `scripts/kiosk-service.sh` default to `kiosk.local` / `192.168.50.37`,
+      overridable via `PI_MDNS`, `PI_IP` and `PI_HOST`
 - [x] Fix the release cleanup in `scripts/auto-update.sh`, which should keep only 3 releases. 21 had piled up on the card. Root cause in §4a.
-- [ ] `pi.local` → `kiosk.local` in `CLAUDE.md`, `README.md`, `scripts/refresh-tv.sh`,
-      `scripts/verify-pi-config.sh`, `src/**/RecoveryPage.tsx`
-- [ ] Hardware, OS and IP in `docs/architecture/raspberry-pi-infrastructure.md` and on the "Target Device" line in `CLAUDE.md`
-- [ ] Install instructions for the user units now in `scripts/systemd/` (`kiosk.service`, `tv-boot-on.service`):
-      `~/.config/systemd/user/`, then `systemctl --user enable kiosk tv-boot-on unclutter`
-- [ ] Add a logrotate rule for `/var/log/kiosk-updater.log`. It reached ~10 MB with no rotation.
+- [x] `pi.local` → `kiosk.local` in `CLAUDE.md`, `README.md`, the helper scripts and the active docs. Historical docs
+      (`docs/archive/`, `investigations/`, `implementation-notes/`, `plans/`, `CHANGELOG.md`, `pi2-*.md`) are left as written.
+- [x] Hardware, OS and IP in `docs/architecture/raspberry-pi-infrastructure.md` and on the "Target Device" line in `CLAUDE.md`
+- [x] User units (`kiosk.service`, `tv-boot-on.service`, `unclutter.service` in `scripts/systemd/`): `auto-update.sh`
+      (`sync_user_units`) now copies changed ones into `~/.config/systemd/user/` on every deploy and runs
+      `daemon-reload`, without restarting anything. It exports `XDG_RUNTIME_DIR`, without which `systemctl --user` silently
+      failed from the updater; the existing unclutter check had never actually run. On a fresh install:
+      copy them in once, then `systemctl --user enable kiosk tv-boot-on unclutter`.
+- [x] Logrotate rule `scripts/logrotate/kiosk-updater` (weekly, keep 4), installed by `setup-auto-deploy.sh`.
+      Installed by hand on the Pi 2026-12-03; `logrotate -d` OK.
 
 Find leftovers: `git grep -nE "pi\.local|192\.168\.50\.(37|214)|Raspberry Pi 2|Pi 2 Model"`
 

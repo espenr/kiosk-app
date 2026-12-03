@@ -37,7 +37,7 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
 1. ~~Koble til TV-en og sjekk skjerm, rotasjon og CEC~~: gjort 2026-12-03.
 2. Oppgrader kjernen etter at skjermen er bekreftet: v8 6.12.47 → 6.12.62 er tilgjengelig.
 3. ~~Bytt navn til `kiosk`~~: gjort 2026-12-03, se §4a. Det avdekket en Chromium-lås og en feil i auto-update, begge fikset.
-4. Følg §5 for repo-endringene. IP-en er nå avgjort: **`.37`**. Nytt punkt: oppryddingen av releaser i `auto-update.sh`, siden det lå 21 gamle på Pi-en.
+4. ~~Repo-endringene i §5~~: gjort 2026-12-03. Brukerenhetene synkes nå automatisk, og logrotate er på plass.
 5. Vurder å bytte passordet til `pi`. Hashen ble eksponert i en chat-økt.
 6. Vurder å utvide filsystemet eller flytte til et større kort senere. Det er 5,4 GB ledig nå.
 

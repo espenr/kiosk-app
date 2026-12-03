@@ -112,7 +112,7 @@ curl -H "Authorization: Bearer $(node -e "console.log(require('jsonwebtoken').si
 
 **Via Admin UI (Recommended):**
 
-1. Navigate to `http://pi.local/admin/login`
+1. Navigate to `http://kiosk.local/admin/login`
 2. Enter PIN
 3. Go to Calendar Settings
 4. Upload service account JSON file OR paste base64-encoded key
@@ -123,7 +123,7 @@ curl -H "Authorization: Bearer $(node -e "console.log(require('jsonwebtoken').si
 
 ```bash
 # 1. SSH to Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # 2. Base64 encode the service account JSON key
 cat familycalendar-489421-xxxxx.json | base64 -w 0 > key.b64
@@ -156,10 +156,10 @@ sudo systemctl restart kiosk-backend
 
 ```bash
 # 1. Check backend logs for errors
-ssh pi@pi.local "journalctl --since '5 minutes ago' | grep -i calendar"
+ssh pi@kiosk.local "journalctl --since '5 minutes ago' | grep -i calendar"
 
 # 2. Test API endpoint
-curl http://pi.local/api/calendar/events | jq '.events | length'
+curl http://kiosk.local/api/calendar/events | jq '.events | length'
 
 # 3. Expected output: Number of upcoming events (not 0 if calendars have events)
 # 4. If output is {"events": [], "error": "..."} → Check error message
@@ -179,7 +179,7 @@ curl http://pi.local/api/calendar/events | jq '.events | length'
 
 **Test:**
 ```bash
-ssh pi@pi.local "curl -s http://localhost:3001/api/calendar/events | jq '.events'"
+ssh pi@kiosk.local "curl -s http://localhost:3001/api/calendar/events | jq '.events'"
 ```
 
 ### Issue: "Calendar not configured"
@@ -207,7 +207,7 @@ ssh pi@pi.local "curl -s http://localhost:3001/api/calendar/events | jq '.events
 
 **Verify:**
 1. Check calendar has events in the next 7 days (widget only shows upcoming)
-2. Test API response: `curl http://pi.local/api/calendar/events`
+2. Test API response: `curl http://kiosk.local/api/calendar/events`
 3. Check backend logs: `journalctl -u kiosk-backend | grep Calendar`
 
 ## Security Considerations

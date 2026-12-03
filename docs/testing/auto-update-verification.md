@@ -18,7 +18,7 @@ This document outlines the testing procedure for the bulletproof auto-update imp
 ## Pre-Flight Checklist
 
 Before testing, ensure:
-- [ ] You have SSH access to Pi: `ssh pi@pi.local`
+- [ ] You have SSH access to Pi: `ssh pi@kiosk.local`
 - [ ] Current version is stable and widgets work
 - [ ] You can manually trigger rollback if needed
 
@@ -47,7 +47,7 @@ tar -tzf /tmp/test.tar.gz | grep package-lock.json
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Check current version
 /var/www/kiosk/scripts/auto-update.sh status
@@ -102,7 +102,7 @@ ls /var/www/kiosk/server/node_modules/jsonwebtoken
 ```
 
 **Check Widgets**:
-- Open browser: `http://pi.local`
+- Open browser: `http://kiosk.local`
 - Verify Calendar widget shows events (if configured)
 - Verify all widgets render correctly
 
@@ -116,7 +116,7 @@ ls /var/www/kiosk/server/node_modules/jsonwebtoken
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Backup current backend
 sudo cp /var/www/kiosk/server/dist/index.js /tmp/index.js.backup
@@ -155,7 +155,7 @@ sudo systemctl restart kiosk-backend
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Manually remove critical dependency
 sudo rm -rf /var/www/kiosk/server/node_modules/jsonwebtoken
@@ -179,7 +179,7 @@ sudo /var/www/kiosk/scripts/auto-update.sh update 2>&1 | tee /tmp/test4.log
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Block port 3001 temporarily (simulate backend not responding)
 nc -l 3001 &
@@ -207,7 +207,7 @@ kill $NC_PID
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Trigger rollback
 sudo /var/www/kiosk/scripts/auto-update.sh rollback
@@ -237,7 +237,7 @@ cat /var/www/kiosk/VERSION
 
 # Verify widgets work
 curl http://localhost:3001/api/health
-curl http://pi.local/
+curl http://kiosk.local/
 ```
 
 **Status**: ⏳ Pending
@@ -250,7 +250,7 @@ curl http://pi.local/
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Simulate old release without lock file
 cd /var/www/kiosk-releases
@@ -283,7 +283,7 @@ ls node_modules/jsonwebtoken
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Check timer status
 systemctl list-timers kiosk-updater
@@ -311,7 +311,7 @@ journalctl -u kiosk-updater -n 50
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Check log file exists and is writable
 ls -lh /var/log/kiosk-updater.log
@@ -339,7 +339,7 @@ grep ERROR /var/log/kiosk-updater.log
 
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Check all API endpoints
 echo "=== Health Check ==="
@@ -366,7 +366,7 @@ curl -s http://localhost:3001/api/photos | jq '.photos | length'
 - Photos: Number of photos (or empty array if not configured)
 
 **Visual Check**:
-- Open `http://pi.local` in browser
+- Open `http://kiosk.local` in browser
 - All widgets display correctly
 - Calendar shows events (if configured)
 - No console errors (F12 DevTools)
@@ -396,12 +396,12 @@ If testing reveals issues:
 
 ```bash
 # Option 1: Manual rollback via script
-ssh pi@pi.local "sudo /var/www/kiosk/scripts/auto-update.sh rollback"
+ssh pi@kiosk.local "sudo /var/www/kiosk/scripts/auto-update.sh rollback"
 
 # Option 2: Direct symlink manipulation
-ssh pi@pi.local "cd /var/www/kiosk-releases && ls -lt"  # Find previous version
-ssh pi@pi.local "sudo ln -sfn /var/www/kiosk-releases/v2026.03.XX.YY /var/www/kiosk"
-ssh pi@pi.local "sudo systemctl restart kiosk-backend kiosk-photos"
+ssh pi@kiosk.local "cd /var/www/kiosk-releases && ls -lt"  # Find previous version
+ssh pi@kiosk.local "sudo ln -sfn /var/www/kiosk-releases/v2026.03.XX.YY /var/www/kiosk"
+ssh pi@kiosk.local "sudo systemctl restart kiosk-backend kiosk-photos"
 
 # Option 3: Manual deployment from dev machine
 npm run deploy
@@ -411,22 +411,22 @@ npm run deploy
 
 **Real-time update monitoring**:
 ```bash
-ssh pi@pi.local "journalctl -u kiosk-updater -f"
+ssh pi@kiosk.local "journalctl -u kiosk-updater -f"
 ```
 
 **Backend logs**:
 ```bash
-ssh pi@pi.local "tail -f /tmp/kiosk-backend.log"
+ssh pi@kiosk.local "tail -f /tmp/kiosk-backend.log"
 ```
 
 **Health check loop**:
 ```bash
-watch -n 5 'curl -sf http://pi.local/api/health | jq'
+watch -n 5 'curl -sf http://kiosk.local/api/health | jq'
 ```
 
 **Check for failed updates**:
 ```bash
-ssh pi@pi.local "grep ERROR /var/log/kiosk-updater.log | tail -10"
+ssh pi@kiosk.local "grep ERROR /var/log/kiosk-updater.log | tail -10"
 ```
 
 ## Notes

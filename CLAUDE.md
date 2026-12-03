@@ -28,7 +28,7 @@ To capture screenshots of the actual TV display (not browser simulation):
 
 ```bash
 # Capture screenshot from Raspberry Pi display
-ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/screen.png /tmp/kiosk-screenshot.png
+ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@kiosk.local:/tmp/screen.png /tmp/kiosk-screenshot.png
 
 # Then read the screenshot
 # Read tool: /tmp/kiosk-screenshot.png
@@ -47,7 +47,7 @@ ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/scree
 - **State:** React Context API + localStorage
 - **Testing:** Puppeteer for browser automation
 - **Build:** Vite with Preact alias, path alias '@' -> 'src'
-- **Target Device:** Raspberry Pi 2 Model B (1GB RAM, quad-core ARMv7). **It died 2026-10-11; replacement Pi 4 (8 GB) is in progress, hostname `pi` → `kiosk`. See [`docs/PI4_MIGRATION.md`](./docs/PI4_MIGRATION.md).**
+- **Target Device:** Raspberry Pi 4 Model B (8 GB), hostname `kiosk` (`kiosk.local`, 192.168.50.37). Replaced the Pi 2 Model B that died 2026-10-11; see [`docs/PI4_MIGRATION.md`](./docs/PI4_MIGRATION.md).
 - **Bundle Size:** ~66 KB (13 KB CSS + 53 KB JS)
 
 ## Deployment Architecture
@@ -118,11 +118,11 @@ The app uses **official Met.no weather icons** and **Lucide React** for UI eleme
 - SVG icons ensure pixel-perfect consistency across all platforms
 - Professional appearance matching official Yr.no website design
 
-**Bundle impact**: +8.4 KB gzipped (39.95 KB total, acceptable for Pi 2 Model B)
+**Bundle impact**: +8.4 KB gzipped (39.95 KB total, measured on the original Pi 2 Model B)
 
 ### Calendar Glassmorphism Design
 
-The calendar uses a glassmorphism/frosted glass effect optimized for Raspberry Pi 2 performance.
+The calendar uses a glassmorphism/frosted glass effect originally tuned for the Raspberry Pi 2's performance.
 
 **Current Phase:** Phase 1: Subtle Glass (8px blur)
 
@@ -153,7 +153,7 @@ After 24 hours of successful Phase 1 monitoring:
 If performance issues arise, revert to solid event card backgrounds or disable blur via CSS.
 
 **Testing:**
-Screenshot capture: `ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png'`
+Screenshot capture: `ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/screen.png'`
 
 ## Photo Slideshow Backend Proxy
 
@@ -303,10 +303,10 @@ Calendar API error: "Request had invalid authentication credentials..."
 **Verify Setup:**
 ```bash
 # Check calendar API works
-curl -s http://pi.local/api/calendar/events | jq '.events | length'
+curl -s http://kiosk.local/api/calendar/events | jq '.events | length'
 
 # Check logs for auth errors
-ssh pi@pi.local "journalctl --since '5 minutes ago' | grep 'Calendar API error'"
+ssh pi@kiosk.local "journalctl --since '5 minutes ago' | grep 'Calendar API error'"
 ```
 
 **Complete Documentation:**
@@ -358,7 +358,8 @@ Deployments automatically ensure a clean browser state to prevent stale data iss
 - `scripts/auto-update.sh` - Pi polling script (update/rollback/status)
 - `scripts/kiosk-updater.service` - Systemd oneshot service
 - `scripts/kiosk-updater.timer` - Triggers every 5 minutes
-- `scripts/setup-auto-deploy.sh` - One-time Pi setup
+- `scripts/setup-auto-deploy.sh` - One-time Pi setup (also installs `scripts/logrotate/kiosk-updater`)
+- `scripts/systemd/{kiosk,tv-boot-on,unclutter}.service` - User units; `auto-update.sh` syncs changed ones into `~/.config/systemd/user/` on each deploy (daemon-reload only, active at next restart)
 - `src/utils/versionBootstrap.ts` - Client-side version check and cache clearing
 
 ### Pi Commands
@@ -527,7 +528,7 @@ sudo bash /var/www/kiosk/scripts/setup-admin.sh
 **Usage**:
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # Reset PIN (preserves settings)
 sudo kiosk-admin reset-pin
@@ -778,7 +779,7 @@ while(true) {}
 **Check Error Recovery Activity**:
 ```bash
 # SSH into Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 
 # View browser console (if using SSH X11 forwarding)
 DISPLAY=:0 google-chrome --remote-debugging-port=9222
@@ -805,7 +806,7 @@ journalctl -u kiosk.service -f
 **Memory**: <1 MB (error log arrays, timers)
 **Recovery Time**: 1-10 seconds (depending on error type)
 
-**Acceptable for Raspberry Pi 2 Model B** (1GB RAM, quad-core ARMv7)
+**Measured on the original Raspberry Pi 2 Model B** (1GB RAM); the Pi 4 has ample headroom
 
 ### Recovery Success Metrics
 
@@ -882,11 +883,11 @@ this.ws?.send(JSON.stringify(message));  // Instead of safeSend()
 **Immediate Fix:**
 ```bash
 # Hard refresh browser to clear cached error
-ssh pi@pi.local 'DISPLAY=:0 xdotool key --clearmodifiers ctrl+F5'
+ssh pi@kiosk.local 'DISPLAY=:0 xdotool key --clearmodifiers ctrl+F5'
 
 # Wait 5 seconds and verify photos display
 sleep 5
-ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/screen.png /tmp/kiosk-screenshot.png
+ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@kiosk.local:/tmp/screen.png /tmp/kiosk-screenshot.png
 ```
 
 **Check Backend Health:**
@@ -895,7 +896,7 @@ ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/scree
 ./scripts/kiosk-service.sh backend-health
 
 # Or directly on Pi
-ssh pi@pi.local
+ssh pi@kiosk.local
 systemctl status kiosk-photos.service
 curl http://localhost:3001/api/health
 curl http://localhost:3001/api/photos | jq '.photos | length'
@@ -905,11 +906,11 @@ curl http://localhost:3001/api/photos | jq '.photos | length'
 ```bash
 # View backend logs
 ./scripts/kiosk-service.sh backend-logs
-# Or: ssh pi@pi.local 'journalctl -u kiosk-photos.service -n 50'
+# Or: ssh pi@kiosk.local 'journalctl -u kiosk-photos.service -n 50'
 
 # Restart backend
 ./scripts/kiosk-service.sh backend-restart
-# Or: ssh pi@pi.local 'sudo systemctl restart kiosk-photos.service'
+# Or: ssh pi@kiosk.local 'sudo systemctl restart kiosk-photos.service'
 
 # Check backend status
 ./scripts/kiosk-service.sh backend-status

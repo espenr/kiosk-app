@@ -19,7 +19,7 @@
 4. Close DevTools
 
 ### Step 2: Change Calendar Color
-1. Navigate to: http://pi.local/admin/login
+1. Navigate to: http://kiosk.local/admin/login
 2. Enter PIN
 3. Go to Settings
 4. Scroll to Calendar section
@@ -30,7 +30,7 @@
 
 ### Step 3: Verify Server Update
 ```bash
-ssh pi@pi.local 'python3 -m json.tool /var/www/kiosk/server/data/config.public.json | grep -A 25 "\"calendar\":"'
+ssh pi@kiosk.local 'python3 -m json.tool /var/www/kiosk/server/data/config.public.json | grep -A 25 "\"calendar\":"'
 ```
 Expected: Espen color should be #ff0000
 
@@ -42,13 +42,13 @@ Expected: Espen color should be #ff0000
 **AFTER FIX:** Color should remain #ff0000 (new red)
 
 ### Step 5: Verify Dashboard Updates
-1. Open new tab: http://pi.local/
+1. Open new tab: http://kiosk.local/
 2. Wait 10 seconds (for dashboard polling)
 3. Check calendar events - Espen's events should have red background
 
 ### Step 6: Verify localStorage Sync
 1. Open Chrome DevTools (F12)
-2. Go to Application tab → Local Storage → http://pi.local
+2. Go to Application tab → Local Storage → http://kiosk.local
 3. Click on "kiosk_config" key
 4. Look for calendar.calendars array
 5. Verify Espen's color is #ff0000 (not #f97b88)

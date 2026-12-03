@@ -66,12 +66,12 @@ Implemented Phase 1 fixes to improve Tibber WebSocket connection reliability and
 
 **Steps:**
 1. Deploy to Pi: `npm run deploy`
-2. Take baseline screenshot: `ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/screen.png /tmp/kiosk-before.png`
-3. Lock screen (simulate TV sleep): `ssh pi@pi.local 'DISPLAY=:0 xset dpms force off'`
+2. Take baseline screenshot: `ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@kiosk.local:/tmp/screen.png /tmp/kiosk-before.png`
+3. Lock screen (simulate TV sleep): `ssh pi@kiosk.local 'DISPLAY=:0 xset dpms force off'`
 4. Wait 30 seconds
-5. Unlock screen (simulate TV wake): `ssh pi@pi.local 'DISPLAY=:0 xset dpms force on'`
+5. Unlock screen (simulate TV wake): `ssh pi@kiosk.local 'DISPLAY=:0 xset dpms force on'`
 6. Wait 10 seconds (should reconnect in <5s)
-7. Take screenshot: `ssh pi@pi.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@pi.local:/tmp/screen.png /tmp/kiosk-after.png`
+7. Take screenshot: `ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/screen.png' && scp pi@kiosk.local:/tmp/screen.png /tmp/kiosk-after.png`
 8. Verify electricity widget shows fresh data (not stale/error)
 
 **Check Browser Console:**
@@ -115,7 +115,7 @@ Implemented Phase 1 fixes to improve Tibber WebSocket connection reliability and
 **Check Logs:**
 ```bash
 # SSH into Pi and check systemd logs
-ssh pi@pi.local
+ssh pi@kiosk.local
 journalctl --since "24 hours ago" | grep -i tibber | grep -i "Connection failed"
 
 # Count failures

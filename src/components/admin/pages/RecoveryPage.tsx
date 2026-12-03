@@ -25,7 +25,7 @@ export function RecoveryPage() {
                 <code>ssh pi@[kiosk-ip-address]</code>
               </div>
               <p className="text-sm text-blue-800 mt-2">
-                Replace [kiosk-ip-address] with your Raspberry Pi's IP address (e.g., 192.168.50.37)
+                Replace [kiosk-ip-address] with your Raspberry Pi's IP address (e.g., 192.168.50.37), or use kiosk.local
               </p>
             </div>
 

@@ -251,7 +251,7 @@ flowchart TB
         A -->|Vite proxy /api/*| B
     end
 
-    subgraph "Raspberry Pi 2 Model B"
+    subgraph "Raspberry Pi 4 Model B"
         C[Nginx :80]
         D[Node.js :3001]
         E[systemd]

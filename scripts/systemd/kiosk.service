@@ -1,3 +1,4 @@
+# User unit: synced to ~/.config/systemd/user/ by scripts/auto-update.sh on each deploy
 [Unit]
 Description=Kiosk Chromium Browser
 After=default.target tv-boot-on.service

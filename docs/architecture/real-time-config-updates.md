@@ -622,7 +622,7 @@ useEffect(() => {
 **Check active connections:**
 ```bash
 # View SSE connection logs
-ssh pi@pi.local
+ssh pi@kiosk.local
 journalctl -u kiosk-backend -f | grep SSE
 
 # Output:
@@ -634,7 +634,7 @@ journalctl -u kiosk-backend -f | grep SSE
 **Test SSE endpoint:**
 ```bash
 # Connect to SSE stream
-curl -N http://pi.local/api/config/updates
+curl -N http://kiosk.local/api/config/updates
 
 # Expected output:
 : connected
@@ -1175,15 +1175,15 @@ npm run build
 npm run deploy
 
 # 2. SSH to Pi and monitor logs
-ssh pi@pi.local
+ssh pi@kiosk.local
 journalctl -u kiosk-backend -f | grep -E "(SSE|Broadcasting|Auto-save)"
 
 # 3. Test SSE connection
-curl -N -m 5 http://pi.local/api/config/updates
+curl -N -m 5 http://kiosk.local/api/config/updates
 
 # 4. Open dashboard and admin
-# Dashboard: http://pi.local
-# Admin: http://pi.local/admin/settings
+# Dashboard: http://kiosk.local
+# Admin: http://kiosk.local/admin/settings
 
 # 5. Make a config change and verify:
 # - Backend logs show broadcast
@@ -1217,7 +1217,7 @@ If SSE causes issues on Pi:
 2. **Full rollback (if needed):**
    ```bash
    # SSH to Pi
-   ssh pi@pi.local
+   ssh pi@kiosk.local
    cd /var/www/kiosk
 
    # Rollback to previous version

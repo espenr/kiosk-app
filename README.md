@@ -1,6 +1,6 @@
 # Kiosk App
 
-A full-screen dashboard application for Raspberry Pi 2 Model B, displaying widgets like clock, weather, calendar, photos, and public transport information.
+A full-screen dashboard application for Raspberry Pi 4 Model B, displaying widgets like clock, weather, calendar, photos, and public transport information.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ This checks SSH connectivity (mDNS then static IP), verifies tools are installed
 - **State:** React Context API + localStorage persistence
 - **Testing:** Puppeteer
 - **Bundle:** ~66 KB total (13 KB CSS + 53 KB JS)
-- **Target:** Raspberry Pi 2 Model B (1GB RAM, quad-core ARMv7)
+- **Target:** Raspberry Pi 4 Model B (8 GB), hostname `kiosk.local`
 
 ## Deployment
 
@@ -74,14 +74,14 @@ npm run deploy  # Build and rsync to Pi
 
 | Property | Value |
 |----------|-------|
-| Device | Raspberry Pi 2 Model B |
+| Device | Raspberry Pi 4 Model B (8 GB) |
 | OS | Raspberry Pi OS |
 | IP | 192.168.50.37 |
-| mDNS | pi.local |
+| mDNS | kiosk.local |
 | Deploy user | pi |
 | Web server | nginx + Node.js (photo proxy) |
 | Web root | /var/www/kiosk/dist/ |
-| URL | http://pi.local/ |
+| URL | http://kiosk.local/ |
 
 ### Pi Setup (one-time)
 
@@ -155,7 +155,7 @@ Just push to main - the Pi polls GitHub and auto-deploys within 5 minutes.
 npm run deploy
 ```
 
-This checks Pi connectivity (tries mDNS `pi.local` first, falls back to `192.168.50.37`), builds the app, and rsyncs to the Pi.
+This checks Pi connectivity (tries mDNS `kiosk.local` first, falls back to `192.168.50.37`), builds the app, and rsyncs to the Pi.
 
 ### Enable Auto-Deploy on Pi (one-time)
 
@@ -171,7 +171,7 @@ If SSH isn't set up yet, run `bash scripts/setup-deploy.sh` for guided setup.
 
 ### USB Gadget Mode (alternative to WiFi)
 
-**Note:** USB gadget mode is only available on Pi Zero models. The Pi 2 Model B uses standard Ethernet and WiFi connectivity.
+**Note:** USB gadget mode is only available on Pi Zero models. The Pi 4 Model B uses standard Ethernet and WiFi connectivity.
 
 **On the Pi** (one-time setup):
 
