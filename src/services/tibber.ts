@@ -321,17 +321,17 @@ export class TibberLiveConnection {
     };
 
     // A protocol 'error' message leaves the socket open in ERROR, which nothing else
-    // leaves: the staleness check only runs in DATA_FLOWING. Close the socket so
-    // onclose schedules a reconnect with the usual backoff.
+    // leaves: the staleness check only runs in DATA_FLOWING. Reconnect with the
+    // usual backoff.
     if (newState === ConnectionState.ERROR) {
       this.stateTimeoutId = setTimeout(() => {
         if (this.connectionState !== ConnectionState.ERROR) return;
-        console.warn('[Tibber] Still in ERROR state, closing socket to reconnect');
-        if (this.ws) {
-          this.ws.close();
-        } else {
-          this.scheduleReconnect();
-        }
+        console.warn('[Tibber] Still in ERROR state, reconnecting with backoff');
+        // disconnect() detaches the handlers, so a slow close handshake cannot delay
+        // or duplicate the retry
+        this.disconnect();
+        this.transitionToState(ConnectionState.DISCONNECTED, 'stuck in ERROR');
+        this.scheduleReconnect();
       }, 10000);
     } else if (newState in timeouts) {
       this.stateTimeoutId = setTimeout(() => {
@@ -487,7 +487,7 @@ export class TibberLiveConnection {
   forceReconnect(reason = 'data stale') {
     console.log(`[Tibber] Force reconnecting (${reason})`);
     this.transitionToState(ConnectionState.STALE, `${reason}, forcing reconnect`);
-    this.reconnectAttempts = 0; // Reset counter
+    // reconnectAttempts is left alone: only data resets the backoff
     this.disconnect();
     this.connect();
   }
