@@ -24,13 +24,13 @@ echo "=========================================="
 echo ""
 
 # Create releases directory structure
-echo "[1/5] Creating directory structure..."
+echo "[1/6] Creating directory structure..."
 mkdir -p "$RELEASES_DIR"
 chown -R pi:pi "$RELEASES_DIR"
 
 # If kiosk is a directory (not symlink), migrate it
 if [[ -d "$KIOSK_DIR" && ! -L "$KIOSK_DIR" ]]; then
-    echo "[2/5] Migrating existing installation..."
+    echo "[2/6] Migrating existing installation..."
 
     # Get current version or create one
     if [[ -f "$KIOSK_DIR/VERSION" ]]; then
@@ -48,26 +48,45 @@ if [[ -d "$KIOSK_DIR" && ! -L "$KIOSK_DIR" ]]; then
 
     echo "  Migrated existing install to $RELEASES_DIR/$VERSION"
 else
-    echo "[2/5] No existing installation to migrate (OK)"
+    echo "[2/6] No existing installation to migrate (OK)"
 fi
 
 # Make auto-update script executable
-echo "[3/5] Setting up auto-update script..."
+echo "[3/6] Setting up auto-update script..."
 chmod +x "$KIOSK_DIR/scripts/auto-update.sh"
 
-# Allow pi user to restart services without password
-echo "[4/5] Configuring sudoers..."
+# Let pi run, without a password, exactly the sudo commands auto-update.sh runs
+# (grep sudo scripts/auto-update.sh) and nothing else. Keep the two in step.
+# Arguments with a version name use sudoers regexes (^...$, sudo >= 1.9.10):
+# [0-9.] admits no space or slash, so no extra paths can be smuggled in.
+echo "[4/6] Configuring sudoers..."
 SUDOERS_FILE="/etc/sudoers.d/kiosk-updater"
-cat > "$SUDOERS_FILE" << 'EOF'
-# Allow pi user to restart kiosk services without password
-pi ALL=(ALL) NOPASSWD: /bin/systemctl restart kiosk-photos
-pi ALL=(ALL) NOPASSWD: /bin/systemctl restart nginx
-EOF
-chmod 440 "$SUDOERS_FILE"
-echo "  Created $SUDOERS_FILE"
+SYSTEMCTL_BIN="$(command -v systemctl)"
+LN_BIN="$(command -v ln)"
+MV_BIN="$(command -v mv)"
+RM_BIN="$(command -v rm)"
+SUDOERS_TMP="$(mktemp)"
+cat > "$SUDOERS_TMP" << SUDOERS
+# Installed by scripts/setup-auto-deploy.sh: the sudo commands scripts/auto-update.sh runs as pi
+Cmnd_Alias KIOSK_UPDATER = \\
+    $SYSTEMCTL_BIN restart kiosk-photos, \\
+    $SYSTEMCTL_BIN start kiosk-photos, \\
+    $LN_BIN ^-sfn $RELEASES_DIR/v[0-9][0-9.]* ${KIOSK_DIR}[.]new\$, \\
+    $MV_BIN -T $KIOSK_DIR.new $KIOSK_DIR, \\
+    $RM_BIN ^-rf $RELEASES_DIR/v[0-9][0-9.]*\$
+pi ALL=(root) NOPASSWD: KIOSK_UPDATER
+SUDOERS
+if ! visudo -cf "$SUDOERS_TMP"; then
+    rm -f "$SUDOERS_TMP"
+    echo "ERROR: generated sudoers file is invalid (sudo >= 1.9.10 is needed); $SUDOERS_FILE left unchanged"
+    exit 1
+fi
+install -m 0440 -o root -g root "$SUDOERS_TMP" "$SUDOERS_FILE"
+rm -f "$SUDOERS_TMP"
+echo "  Installed $SUDOERS_FILE"
 
 # Install systemd service and timer
-echo "[5/5] Installing systemd units..."
+echo "[5/6] Installing systemd units..."
 cp "$SCRIPT_DIR/kiosk-updater.service" /etc/systemd/system/
 cp "$SCRIPT_DIR/kiosk-updater.timer" /etc/systemd/system/
 
@@ -75,7 +94,14 @@ systemctl daemon-reload
 systemctl enable kiosk-updater.timer
 systemctl start kiosk-updater.timer
 
-# Rotate the updater log (it grew to ~10 MB with no rotation)
+# Rotate the updater log (it grew to ~10 MB with no rotation). The rule uses
+# "create 0644 pi pi", so the fresh log after rotation stays writable for
+# auto-update.sh, which runs as pi and opens the log per line (tee -a).
+# pi cannot create files in /var/log, so make the log here on a fresh install.
+echo "[6/6] Installing logrotate rule..."
+if [[ ! -e /var/log/kiosk-updater.log ]]; then
+    install -m 644 -o pi -g pi /dev/null /var/log/kiosk-updater.log
+fi
 install -m 644 -o root -g root "$SCRIPT_DIR/logrotate/kiosk-updater" /etc/logrotate.d/kiosk-updater
 echo "  Installed /etc/logrotate.d/kiosk-updater"
 

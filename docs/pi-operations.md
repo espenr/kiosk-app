@@ -10,7 +10,7 @@ A runbook for the kiosk Pi. It was checked against the live Pi on 2026-12-03: Ra
 | Backend | `kiosk-photos.service` (system), `node /var/www/kiosk/server/dist/index.js`, `PORT=3001` |
 | Persistent data | `/var/www/kiosk-data/`, linked as `/var/www/kiosk/server/data`. **Not in the repo or the releases; back it up** |
 | `.env` (`ICLOUD_ALBUM_URL`) | in the release dir; `auto-update.sh` copies it forward |
-| Updater | `kiosk-updater.timer` (system), every 5 min; log `/var/log/kiosk-updater.log` |
+| Updater | `kiosk-updater.timer` (system), every 5 min; log `/var/log/kiosk-updater.log`, rotated weekly by `/etc/logrotate.d/kiosk-updater` (from `setup-auto-deploy.sh`) |
 | Browser | `kiosk.service` (user unit), Chromium `--kiosk http://localhost` |
 | Cursor | `unclutter.service` (user unit) |
 | TV power | `tv-on.timer` 06:00, `tv-off.timer` 23:30 (system); `tv-boot-on.service` (user) |

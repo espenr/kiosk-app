@@ -33,7 +33,8 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `wait-for-time-sync.sh` | Pi | Waits up to 90 s for NTP (the Pi has no RTC) |
 | `kiosk-admin` | Pi | `reset-pin`, `factory-reset`, `status` (installed by `setup-admin.sh`) |
 | `setup-photo-server.sh` | Pi, once | Installs `kiosk-photos.service` and the nginx site from `../docker/pi/nginx-kiosk.conf` (backup to `/etc/nginx/kiosk-backup/`, `nginx -t`, restore on failure) |
-| `setup-auto-deploy.sh`, `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
+| `setup-auto-deploy.sh` | Pi, once | Releases dir, updater units, `/etc/sudoers.d/kiosk-updater` (exactly the `sudo` commands in `auto-update.sh`, checked with `visudo -cf`) and `logrotate/kiosk-updater` → `/etc/logrotate.d/`. **Adding a `sudo` call to `auto-update.sh` means adding it to the sudoers list here too** |
+| `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
 | `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
 
 The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv.sh`, `verify-pi-config.sh`) reach the Pi as `pi@kiosk.local`, falling back to `192.168.50.37`. Override with `PI_MDNS=…` / `PI_IP=…`; `kiosk-service.sh` also takes `PI_HOST=user@host`.
