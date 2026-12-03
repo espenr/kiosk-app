@@ -18,7 +18,8 @@ import type {
   ICloudAssetUrlItem,
 } from './types.js';
 
-const FETCH_TIMEOUT_MS = 20_000;
+// The webstream call takes ~17 s from the Pi (measured 2026-12-03); webasseturls ~5 s.
+const FETCH_TIMEOUT_MS = 50_000;
 const MIN_URL_LIFETIME_MS = 2 * 60 * 1000;
 const MAX_URL_LIFETIME_MS = 30 * 60 * 1000;
 /** Observed iCloud URL lifetime; caps the expiry when there is no Date header */
