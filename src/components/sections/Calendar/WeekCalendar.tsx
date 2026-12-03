@@ -4,21 +4,13 @@ import { getEventsForDay, formatEventTime, CalendarEvent } from '../../../servic
 /**
  * Week calendar showing 5 days with events from multiple family calendars
  *
- * Glass Effect Implementation:
- * - Phase 1: backdrop-blur (8px) for Pi 2 compatibility
- * - Phase 2: backdrop-blur-md (12px) for enhanced depth (requires testing)
- *
  * Event Card Design:
  * - Colored dots indicate calendar ownership (replaces solid backgrounds)
  * - Glass effect on all containers for visual cohesion
  * - White text on semi-transparent backgrounds
  *
- * Performance Considerations:
- * - Conservative blur levels to prevent GPU overload on Pi 2
- * - GPU acceleration via will-change and translateZ
- * - Tested to maintain <70°C GPU temperature
- *
- * @see CLAUDE.md for full implementation details and rollback procedures
+ * Blur is kept low (backdrop-blur / backdrop-blur-sm) because Chromium on the Pi
+ * runs with --disable-gpu. If rendering stutters, drop the blur classes first.
  */
 export function WeekCalendar() {
   const { events, isLoading, error, isConfigured } = useCalendar();
