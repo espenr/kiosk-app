@@ -157,8 +157,7 @@ function mergeWithDefaults(stored: Partial<KioskConfig>): KioskConfig {
   }
 
   // Migration: Convert old single gridFee to day/night structure
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const oldGridFee = (stored.electricity as any)?.gridFee;
+  const oldGridFee = (stored.electricity as { gridFee?: unknown } | undefined)?.gridFee;
   if (typeof oldGridFee === 'number') {
     console.log('[ConfigContext] Migrating single gridFee', oldGridFee, 'to day/night structure');
     merged.electricity.gridFee = {
