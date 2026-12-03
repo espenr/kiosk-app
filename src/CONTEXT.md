@@ -44,7 +44,7 @@ The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part o
 | Connectivity banner | `hooks/useConnectivity.ts` | Checks every 10 s |
 
 ## Styling
-- Tailwind only. The calendar uses glass effects (`backdrop-blur`, `bg-white/10`), and the blur is kept low because Chromium runs with `--disable-gpu`.
+- Tailwind only. The calendar uses glass effects (`backdrop-blur`, `bg-white/10`), and the blur is kept low. Chromium on the Pi 4 runs with GPU acceleration, but if rendering stutters, reduce the blur first.
 - Icons: Met.no SVGs through `components/icons/WeatherIcon.tsx` (a glob import of `assets/weather-icons/*.svg`), and `lucide-react` for UI icons. **No emoji in the dashboard**, since they render inconsistently on the Pi.
 - Tailwind preflight is **off** (`corePlugins.preflight: false`), so boxes are `content-box`. A `h-full w-full` container with padding or a border overflows its section, and the overflow is clipped at the bottom of the TV. Add `box-border` to such containers.
 - The font is Roboto, self-hosted through `@fontsource-variable/roboto` (imported in `main.tsx`). Nothing is loaded from Google Fonts; without the import the Pi falls back to the wider DejaVu Sans.

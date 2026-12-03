@@ -9,8 +9,8 @@ import { getEventsForDay, formatEventTime, CalendarEvent } from '../../../servic
  * - Glass effect on all containers for visual cohesion
  * - White text on semi-transparent backgrounds
  *
- * Blur is kept low (backdrop-blur / backdrop-blur-sm) because Chromium on the Pi
- * runs with --disable-gpu. If rendering stutters, drop the blur classes first.
+ * Blur is kept low (backdrop-blur / backdrop-blur-sm) to stay cheap on the Pi.
+ * If rendering stutters, drop the blur classes first.
  */
 export function WeekCalendar() {
   const { events, isLoading, error, isConfigured } = useCalendar();
