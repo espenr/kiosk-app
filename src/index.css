@@ -38,10 +38,15 @@ html, body {
   overflow: hidden;
 }
 
-/* Allow scrolling on admin pages */
+/* Allow scrolling on admin pages. The admin UI is designed light only: without
+   this, a dark OS theme gives near-white text on its white cards and dark native
+   inputs, because :root above is dark unless prefers-color-scheme is light. */
 body.admin-page {
   overflow-y: auto;
   cursor: auto;
+  color-scheme: light;
+  color: #111827;
+  background-color: #ffffff;
 }
 
 body.admin-page #root {
