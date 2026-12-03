@@ -1,40 +1,40 @@
 import { useEffect, useRef } from 'react';
 
-export interface PageVisibilityCallbacks {
-  onVisible?: () => void;
+export interface PageVisibilityOptions {
+  /** Called when the page becomes visible; receives how long it was hidden (ms). */
+  onVisible?: (hiddenForMs: number) => void;
   onHidden?: () => void;
+  /** If set, reload the page when it becomes visible after being hidden longer than this. */
+  reloadAfterHiddenMs?: number;
 }
 
 /**
  * Hook to detect page visibility changes (tab focus, screen wake, etc.)
  */
-export function usePageVisibility(callbacks: PageVisibilityCallbacks = {}) {
-  const lastVisibleTime = useRef<number>(Date.now());
-  const callbacksRef = useRef(callbacks);
-
-  useEffect(() => {
-    callbacksRef.current = callbacks;
-  }, [callbacks]);
+export function usePageVisibility(options: PageVisibilityOptions = {}) {
+  const hiddenAtRef = useRef<number | null>(document.hidden ? Date.now() : null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      const now = Date.now();
-      const wasHiddenFor = now - lastVisibleTime.current;
+      const { onVisible, onHidden, reloadAfterHiddenMs } = optionsRef.current;
 
       if (document.hidden) {
+        hiddenAtRef.current = Date.now();
         console.log('[PageVisibility] Page hidden');
-        callbacksRef.current.onHidden?.();
-      } else {
-        console.log(`[PageVisibility] Page visible (was hidden for ${Math.round(wasHiddenFor / 1000)}s)`);
-        lastVisibleTime.current = now;
-        callbacksRef.current.onVisible?.();
+        onHidden?.();
+        return;
+      }
 
-        // If hidden for >5 minutes, trigger hard refresh
-        const FIVE_MINUTES_MS = 5 * 60 * 1000;
-        if (wasHiddenFor > FIVE_MINUTES_MS) {
-          console.warn('[PageVisibility] Was hidden for >5 min, reloading page for fresh start');
-          setTimeout(() => window.location.reload(), 1000);
-        }
+      const hiddenForMs = hiddenAtRef.current === null ? 0 : Date.now() - hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      console.log(`[PageVisibility] Page visible (was hidden for ${Math.round(hiddenForMs / 1000)}s)`);
+      onVisible?.(hiddenForMs);
+
+      if (reloadAfterHiddenMs !== undefined && hiddenForMs > reloadAfterHiddenMs) {
+        console.warn('[PageVisibility] Hidden longer than reload threshold, reloading page for fresh start');
+        setTimeout(() => window.location.reload(), 1000);
       }
     };
 
