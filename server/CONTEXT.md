@@ -45,6 +45,8 @@ Routing matches `req.url` exactly, so a query string makes the request a 404.
 
 This data lives outside the repo and outside the releases. Losing it means running the setup wizard again.
 
+**In dev**, `server/data/` starts out empty. Open `http://localhost:3002/admin`: the setup page shows the 6-char code, and the wizard then sets the PIN and config. The calendar and photos stay empty until a real service-account key and album URL are entered there. To work with real data, copy `kiosk-data` from the SD backup the way `../docker/pi/README.md` describes, and never commit it.
+
 ## Behaviour worth knowing
 - **Photos:** album token → iCloud `sharedstreams` webstream → asset URLs. Cache 45 min, then stale data is served for up to 90 min if iCloud fails. The album URL comes from `config.public.json` (`photos.sharedAlbumUrl`), with `ICLOUD_ALBUM_URL` from `.env` as a fallback.
 - **Calendar:** base64 service-account key → RS256 JWT → access token (1 h, renewed 5 min early), scope `calendar.readonly`, covering the next 7 days. **Each calendar must be shared with the service account's `client_email`** ("See all event details"); otherwise that calendar is silently empty: the error is logged as `Calendar API error for <name>` and the other calendars still load. A wrong system clock gives `invalid_grant` (see `../docs/pi-operations.md`).

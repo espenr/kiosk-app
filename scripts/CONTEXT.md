@@ -27,7 +27,8 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `kiosk-photos.service` | Pi, system | Backend: `node server/dist/index.js`, `PORT=3001` |
 | `systemd/kiosk.service` | Pi, user | Chromium `--kiosk http://localhost`. Before start: waits for NTP, clears Chromium Singleton locks, rotates HDMI-1 left, disables DPMS |
 | `systemd/unclutter.service` | Pi, user | Hides the cursor |
-| `systemd/tv-on`/`tv-off` `.timer` + `.service`, `tv-boot-on.service` | Pi | TV on at 06:00, off at 23:30, on at boot, all via `tv-control.sh` (HDMI-CEC) |
+| `systemd/tv-on`/`tv-off` `.timer` + `.service` | Pi, system | TV on at 06:00 and off at 23:30 via `tv-control.sh` (HDMI-CEC). **No installer**: copy them to `/etc/systemd/system/`, then `daemon-reload` and `enable --now` the timers |
+| `systemd/tv-boot-on.service` | Pi, user | TV on at boot |
 | `wait-for-time-sync.sh` | Pi | Waits up to 90 s for NTP (the Pi has no RTC) |
 | `kiosk-admin` | Pi | `reset-pin`, `factory-reset`, `status` (installed by `setup-admin.sh`) |
 | `setup-photo-server.sh`, `setup-auto-deploy.sh`, `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
