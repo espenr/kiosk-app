@@ -47,10 +47,7 @@ interface MigrationEntry<T> {
 
 // Current version of each storage item
 const CURRENT_VERSIONS: Record<string, number> = {
-  'kiosk-app:layout-config': 1,
   'kiosk-app:theme-config': 1,
-  'kiosk-app:settings': 1,
-  'kiosk-app:widgets': 1,
   'kiosk-app:app-state': 1,
 };
 
@@ -288,10 +285,7 @@ export function clearAppData(): void {
 
 // Storage keys
 export const STORAGE_KEYS = {
-  LAYOUT_CONFIG: 'kiosk-app:layout-config', // Legacy - can be removed
   THEME_CONFIG: 'kiosk-app:theme-config',
-  SETTINGS: 'kiosk-app:settings', // Legacy - can be removed
-  WIDGETS: 'kiosk-app:widgets', // Legacy - can be removed
   APP_STATE: 'kiosk-app:app-state',
   CONFIG: 'kiosk-app:config', // New unified config for redesigned app
 };
