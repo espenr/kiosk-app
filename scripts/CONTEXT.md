@@ -2,7 +2,7 @@
 Rot: ../CLAUDE.md
 
 ## What this is
-Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Systemd units are copies outside that folder. `auto-update.sh` syncs the **user** units (`kiosk`, `tv-boot-on`, `unclutter`) into `~/.config/systemd/user/` on each deploy and runs daemon-reload, but restarts nothing, so a change takes effect at the next restart or boot. **System** units in `/etc/systemd/system/` are never reinstalled by a release; copy them by hand.
+Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Two exceptions: the user units under `~/.config/systemd/user/` and the system units in `/etc/systemd/system/` are copies that **releases do not reinstall**. After changing one of them, copy it to the Pi by hand.
 
 ## How a change reaches the TV
 1. A push to `main` starts `../.github/workflows/release.yml`: typecheck, lint, build, then `kiosk-app.tar.gz`, released as `vYYYY.MM.DD.<commit count>`.
@@ -21,8 +21,9 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `deploy.sh`, `setup-deploy.sh` | dev | Manual deploy; SSH key setup |
 | `kiosk-service.sh` | dev | Remote control over SSH: `status`, `logs`, `restart`, `verify`, `backend-*`, cursor commands |
 | `refresh-tv.sh`, `verify-pi-config.sh` | dev | Hard-refresh the TV; quick Pi checks |
+
 | `pi-emulator.sh` | dev | Docker Pi emulator, see `../docker/pi/README.md` |
-| `auto-update.sh` | Pi | `update`, `rollback`, `status`; syncs user units; log `/var/log/kiosk-updater.log` (rotated by `logrotate/kiosk-updater`, installed by `setup-auto-deploy.sh`) |
+| `auto-update.sh` | Pi | `update`, `rollback`, `status`; log `/var/log/kiosk-updater.log` |
 | `kiosk-updater.service` + `.timer` | Pi, system | Runs the updater |
 | `kiosk-photos.service` | Pi, system | Backend: `node server/dist/index.js`, `PORT=3001` |
 | `systemd/kiosk.service` | Pi, user | Chromium `--kiosk http://localhost`. Before start: waits for NTP, clears Chromium Singleton locks, rotates HDMI-1 left, disables DPMS |
@@ -31,7 +32,8 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `systemd/tv-boot-on.service` | Pi, user | TV on at boot |
 | `wait-for-time-sync.sh` | Pi | Waits up to 90 s for NTP (the Pi has no RTC) |
 | `kiosk-admin` | Pi | `reset-pin`, `factory-reset`, `status` (installed by `setup-admin.sh`) |
-| `setup-photo-server.sh`, `setup-auto-deploy.sh`, `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
+| `setup-photo-server.sh` | Pi, once | Installs `kiosk-photos.service` and the nginx site from `../docker/pi/nginx-kiosk.conf` (backup to `/etc/nginx/kiosk-backup/`, `nginx -t`, restore on failure) |
+| `setup-auto-deploy.sh`, `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
 | `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
 
 The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv.sh`, `verify-pi-config.sh`) reach the Pi as `pi@kiosk.local`, falling back to `192.168.50.37`. Override with `PI_MDNS=…` / `PI_IP=…`; `kiosk-service.sh` also takes `PI_HOST=user@host`.
@@ -44,8 +46,8 @@ The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv
 | TV schedule or CEC | `systemd/tv-*`, `tv-control.sh` | everything else |
 | Setting up a new Pi | `../docs/pi-operations.md` first | — |
 
-## Known inconsistencies
-- `setup-photo-server.sh` inserts an nginx `proxy_pass` **with** a trailing slash, which breaks `/api/*`. The correct server block is `../docker/pi/nginx-kiosk.conf`; on the Pi it lives in `/etc/nginx/sites-enabled/default`.
+## Known gaps
+- `setup-photo-server.sh` installs `../docker/pi/nginx-kiosk.conf` as `/etc/nginx/sites-enabled/default`, but release tarballs do not ship `docker/`. On a Pi set up from a release, copy the file over and pass `NGINX_CONF_SRC=/path`. That file also lacks the live Pi's `listen [::]:80 default_server`.
 
 ## If it's not here
 | The task is really about | Go to |
