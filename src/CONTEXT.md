@@ -39,7 +39,7 @@ The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part o
 | Error boundary | `components/ErrorBoundary.tsx` | Red overlay, reloads after 10 s |
 | Global handlers | `utils/errorRecovery.ts` | 5 errors within 60 s → reload |
 | Visibility | `hooks/usePageVisibility.ts` (used by `App.tsx` and `useLiveMeasurement`) | Hidden > 5 min (measured from the hide event) → reload; when visible again, `useLiveMeasurement` checks connectivity and force-reconnects the Tibber socket |
-| Version poll + watchdog | `hooks/useVersionCheck.ts` | `/api/version` every 30 s; a new version → clear storage and reload |
+| Version poll | `hooks/useVersionCheck.ts` | `/api/version` every 30 s; a new version → clear storage and reload. There is no in-page freeze watchdog: it would run in the same event loop it is meant to watch |
 | Tibber socket | `services/tibber.ts` | State machine, `safeSend()`, backoff up to 30 s |
 | Connectivity banner | `hooks/useConnectivity.ts` | Checks every 10 s |
 
