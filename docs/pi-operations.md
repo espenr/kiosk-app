@@ -26,7 +26,8 @@ To rebuild a Pi, reproduce these by hand:
 - **Lingering** for `pi` (`loginctl enable-linger pi`), so the user units start at boot.
 - **GNOME Keyring**: hidden in `~/.config/autostart/` (`gnome-keyring-{pkcs11,secrets,ssh}.desktop` with `Hidden=true`). Chromium also gets `--password-store=basic`. Together they keep the keyring unlock dialog away.
 - **Wi-Fi power save off** (`nmcli … 802-11-wireless.powersave 2`). See `PI4_MIGRATION.md` §3a.
-- Packages: `nginx`, `nodejs`, `chromium`, `unclutter`, `xdotool`, `cec-utils`, `scrot`.
+- Packages: `nginx`, `nodejs`, `chromium`, `unclutter`, `xdotool`, `cec-utils`, `scrot`, `unattended-upgrades`.
+- **Automatic OS updates** (`unattended-upgrades`). Raspbian has no separate security suite, so `/etc/apt/apt.conf.d/52kiosk-unattended` allows the whole `Raspbian` and `Raspberry Pi Foundation` archives. It holds back kernel, firmware, `rpi-eeprom`, Mesa/libdrm and `xserver-*`, and never reboots. `20auto-upgrades` turns it on, and a drop-in in `/etc/systemd/system/apt-daily-upgrade.timer.d/kiosk.conf` moves the run to 03:00 (+30 min), before `tv-on`. Log: `/var/log/unattended-upgrades/`. The held-back packages are upgraded by hand: `sudo apt full-upgrade && sudo rpi-eeprom-update -a && sudo reboot`, then check the TV with a screenshot.
 
 ## Everyday commands
 ```bash
