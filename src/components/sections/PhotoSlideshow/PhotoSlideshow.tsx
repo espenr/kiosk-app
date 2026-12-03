@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { usePhotos } from '../../../hooks/usePhotos';
+import { useConfig } from '../../../contexts/ConfigContext';
 
 /**
  * Photo slideshow with crossfade transitions
@@ -8,6 +9,8 @@ import { usePhotos } from '../../../hooks/usePhotos';
 export function PhotoSlideshow() {
   const { photos, currentPhoto, currentIndex, isLoading, error, isConfigured } =
     usePhotos();
+  const { config } = useConfig();
+  const hasAlbumUrl = Boolean(config.photos?.sharedAlbumUrl);
 
   // Track the previous photo for crossfade effect
   const [displayedPhotos, setDisplayedPhotos] = useState<{
@@ -68,9 +71,11 @@ export function PhotoSlideshow() {
           <div className="text-sm">
             {error || 'Ingen bilder konfigurert'}
           </div>
-          <div className="text-xs mt-2 opacity-70">
-            Sett iCloud Shared Album URL under Photo Slideshow i /admin
-          </div>
+          {!hasAlbumUrl && (
+            <div className="text-xs mt-2 opacity-70">
+              Sett iCloud Shared Album URL under Photo Slideshow i /admin
+            </div>
+          )}
         </div>
       </div>
     );

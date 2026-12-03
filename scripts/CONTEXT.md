@@ -5,7 +5,7 @@ Rot: ../CLAUDE.md
 Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/kiosk/scripts/`. Every release overwrites that folder, so a change made by hand on the Pi is lost at the next update; change it here instead. Units are copies outside that folder: `auto-update.sh` (`sync_user_units`) copies the user units `kiosk`, `tv-boot-on` and `unclutter` into `~/.config/systemd/user/` on every deploy and runs `daemon-reload` (they take effect at the next restart or boot). The system units in `/etc/systemd/system/` (`tv-on`/`tv-off`) are **not reinstalled by releases**: after changing one, run `setup-units.sh` on the Pi as `pi`. `setup-units.sh` is also the first-install step that enables all units and checks lingering.
 
 ## How a change reaches the TV
-1. A push to `main` starts `../.github/workflows/release.yml`: typecheck, lint, build, then `kiosk-app.tar.gz`, released as `vYYYY.MM.DD.<commit count>`.
+1. A push to `main` starts `../.github/workflows/release.yml`: typecheck, lint, build frontend and server, then the smoke test (`.github/scripts/smoke.mjs`; a failure stops the release), then `kiosk-app.tar.gz` (`dist/`, `server/`, `scripts/`, `docker/pi/nginx-kiosk.conf`), released as `vYYYY.MM.DD.<commit count>`.
 2. On the Pi, `kiosk-updater.timer` runs every 5 min (and 2 min after boot) and calls `auto-update.sh update`. That script:
    - polls the latest GitHub release of `espenr/kiosk-app`
    - unpacks it to `/var/www/kiosk-releases/<ver>/` and carries `.env` over

@@ -1,6 +1,6 @@
 # Pi operations
 
-A runbook for the kiosk Pi. It was checked against the live Pi on 2026-12-03: Raspberry Pi 4, hostname `kiosk`, release `v2026.12.03.160`. SSH access: `ssh pi@kiosk.local`, or `ssh pi@192.168.50.37`. `sudo` needs no password.
+A runbook for the kiosk Pi. It was checked against the live Pi on 2026-12-03: Raspberry Pi 4, hostname `kiosk`. SSH access: `ssh pi@kiosk.local`, or `ssh pi@192.168.50.37`. `sudo` needs no password.
 
 ## What runs where
 | Thing | Location / unit |
