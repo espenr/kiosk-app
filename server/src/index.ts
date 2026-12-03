@@ -1,7 +1,8 @@
 /**
  * Photo proxy server
  *
- * Lightweight Node.js server that fetches fresh iCloud photo URLs on demand.
+ * Lightweight Node.js server that keeps fresh iCloud photo URLs cached (refreshed
+ * on a timer before they expire) and serves the kiosk API.
  * Uses native HTTP module to minimize memory footprint on Raspberry Pi.
  */
 
@@ -11,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fetchPhotosFromICloud } from './photos.js';
-import { getCachedPhotos, setCachedPhotos, getCacheInfo } from './cache.js';
+import { getCachedPhotos, setCachedPhotos, getCacheInfo, HARD_EXPIRY_MARGIN_MS } from './cache.js';
 import type { Photo, PhotosResponse, HealthResponse } from './types.js';
 import {
   handleAuthStatus,
@@ -93,74 +94,130 @@ function getAllowOrigin(req: IncomingMessage): string {
 }
 
 /**
+ * Album URL from the public config, with ICLOUD_ALBUM_URL from .env as a fallback
+ */
+function getAlbumUrl(): string | undefined {
+  const publicConfig = loadPublicConfig();
+  return publicConfig?.photos?.sharedAlbumUrl || process.env.ICLOUD_ALBUM_URL || undefined;
+}
+
+function toIso(ms: number | null): string {
+  return new Date(ms ?? Date.now()).toISOString();
+}
+
+function buildPhotosResponse(photos: Photo[], cached: boolean): PhotosResponse {
+  const cacheInfo = getCacheInfo();
+  return {
+    photos,
+    cached,
+    expiresAt: toIso(cacheInfo.refreshAt),
+    urlsExpireAt: toIso(cacheInfo.urlsExpireAt),
+  };
+}
+
+/**
  * Handle GET /api/photos
  */
 async function handlePhotos(res: ServerResponse): Promise<void> {
-  // Load from public config instead of environment variable
-  const publicConfig = loadPublicConfig();
-  const albumUrl = publicConfig?.photos?.sharedAlbumUrl || process.env.ICLOUD_ALBUM_URL;
+  const albumUrl = getAlbumUrl();
 
   if (!albumUrl) {
     sendJson(res, 500, { error: 'ICLOUD_ALBUM_URL not configured' });
     return;
   }
 
-  const cached = getCachedPhotos();
+  const cached = getCachedPhotos(albumUrl);
 
   // Fresh or stale cache: answer immediately. Stale data triggers a background
   // refresh, because a full iCloud fetch can outlast Nginx's 60s proxy timeout.
+  // The cache never returns URLs that are about to expire, or another album's.
   if (cached) {
     if (cached.isStale) {
       refreshPhotos(albumUrl).catch((err) => {
         console.error('Background photo refresh failed:', err);
       });
     }
-    const cacheInfo = getCacheInfo();
-    const response: PhotosResponse = {
-      photos: cached.photos,
-      cached: true,
-      expiresAt: cacheInfo.expiresAt || new Date().toISOString(),
-    };
-    sendJson(res, 200, response);
+    sendJson(res, 200, buildPhotosResponse(cached.photos, true));
     return;
   }
 
-  // Empty cache (e.g. right after a restart): wait for the shared in-flight fetch
+  // Empty, expired or other-album cache (e.g. right after a restart): wait for the fetch
   try {
     const photos = await refreshPhotos(albumUrl);
-    const cacheInfo = getCacheInfo();
-    const response: PhotosResponse = {
-      photos,
-      cached: false,
-      expiresAt: cacheInfo.expiresAt || new Date().toISOString(),
-    };
-    sendJson(res, 200, response);
+    sendJson(res, 200, buildPhotosResponse(photos, false));
   } catch (err) {
     console.error('Failed to fetch photos:', err);
     sendJson(res, 500, { error: 'Failed to fetch photos from iCloud' });
   }
 }
 
-let photoRefresh: Promise<Photo[]> | null = null;
+const REFRESH_RETRY_MS = 60 * 1000;
+
+let photoRefresh: { albumUrl: string; promise: Promise<Photo[]> } | null = null;
+let refreshTimer: NodeJS.Timeout | null = null;
 
 /**
- * Fetch photos from iCloud and update the cache. Concurrent callers share one
- * in-flight fetch instead of each starting their own.
+ * (Re)arm the single photo refresh timer. The callback re-reads the album URL,
+ * so a changed or removed album takes effect; with no album the loop stops and
+ * the next /api/photos request restarts it.
+ */
+function scheduleRefresh(delayMs: number): void {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    try {
+      const albumUrl = getAlbumUrl();
+      if (!albumUrl) return;
+      refreshPhotos(albumUrl).catch((err) => {
+        console.error('Scheduled photo refresh failed:', err);
+      });
+    } catch (err) {
+      console.error('Scheduled photo refresh failed:', err);
+    }
+  }, Math.max(0, delayMs));
+  refreshTimer.unref();
+}
+
+/**
+ * Fetch photos from iCloud and update the cache. Concurrent callers for the
+ * same album share one in-flight fetch; a caller for another album waits for
+ * it to settle and then starts its own. Every refresh, whoever started it,
+ * schedules the next one: before the URLs expire on success, or a retry in
+ * 60 s on failure. URLs that are already (nearly) expired when the fetch
+ * finishes count as a failure and are never cached or returned.
  */
 function refreshPhotos(albumUrl: string): Promise<Photo[]> {
+  if (photoRefresh && photoRefresh.albumUrl !== albumUrl) {
+    return photoRefresh.promise.then(
+      () => refreshPhotos(albumUrl),
+      () => refreshPhotos(albumUrl),
+    );
+  }
   if (!photoRefresh) {
     console.log('Fetching fresh photos from iCloud...');
-    photoRefresh = fetchPhotosFromICloud(albumUrl)
-      .then((photos) => {
-        setCachedPhotos(photos);
-        console.log(`Fetched ${photos.length} photos`);
+    const promise = fetchPhotosFromICloud(albumUrl)
+      .then(({ photos, urlsExpireAt }) => {
+        if (urlsExpireAt - HARD_EXPIRY_MARGIN_MS <= Date.now()) {
+          throw new Error(`iCloud URLs already expired or about to (${toIso(urlsExpireAt)})`);
+        }
+        setCachedPhotos(photos, urlsExpireAt, albumUrl);
+        const { refreshAt } = getCacheInfo();
+        scheduleRefresh((refreshAt ?? Date.now() + REFRESH_RETRY_MS) - Date.now());
+        console.log(
+          `Fetched ${photos.length} photos; next refresh ${toIso(refreshAt)}, URLs expire ${toIso(urlsExpireAt)}`,
+        );
         return photos;
       })
+      .catch((err: unknown) => {
+        scheduleRefresh(REFRESH_RETRY_MS);
+        throw err;
+      })
       .finally(() => {
-        photoRefresh = null;
+        if (photoRefresh?.promise === promise) photoRefresh = null;
       });
+    photoRefresh = { albumUrl, promise };
   }
-  return photoRefresh;
+  return photoRefresh.promise;
 }
 
 /**
@@ -173,6 +230,7 @@ function handleHealth(res: ServerResponse): void {
     uptime: Math.floor((Date.now() - startTime) / 1000),
     cacheAge: cacheInfo.age,
     photoCount: cacheInfo.photoCount,
+    photosExpireAt: cacheInfo.urlsExpireAt === null ? null : toIso(cacheInfo.urlsExpireAt),
   };
   sendJson(res, 200, response);
 }
@@ -351,4 +409,16 @@ server.listen(PORT, () => {
 
   // Check encryption consistency on startup
   checkEncryptionConsistency();
+
+  // Warm the photo cache and start the refresh loop (skipped when no album is set)
+  try {
+    const albumUrl = getAlbumUrl();
+    if (albumUrl) {
+      refreshPhotos(albumUrl).catch((err) => {
+        console.error('Startup photo refresh failed:', err);
+      });
+    }
+  } catch (err) {
+    console.error('Startup photo refresh failed:', err);
+  }
 });

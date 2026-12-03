@@ -35,7 +35,7 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `setup-auto-deploy.sh` | Pi, once | Releases dir, updater units, `/etc/sudoers.d/kiosk-updater` (exactly the `sudo` commands in `auto-update.sh`, checked with `visudo -cf`) and `logrotate/kiosk-updater` → `/etc/logrotate.d/` (weekly, keep 4, `create 0644 pi pi`). **Adding a `sudo` call to `auto-update.sh` means adding it to the sudoers list here too** |
 | `setup-units.sh` | Pi, as `pi` | First install: tv-on/tv-off units into `/etc/systemd/system` (sudo) and enables the timers; `kiosk`, `tv-boot-on`, `unclutter` into `~/.config/systemd/user` and enables them; warns if lingering is off. Idempotent; re-run after changing a tv-on/tv-off unit (user units are synced by `auto-update.sh`) |
 | `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
-| `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
+| `sync-photos.sh` | dev/Pi | Legacy: writes a static `photos.json`. The frontend no longer reads it (iCloud URLs expire after 20 min); photos come only from `/api/photos` |
 
 The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv.sh`, `verify-pi-config.sh`) reach the Pi as `pi@kiosk.local`, falling back to `192.168.50.37`. Override with `PI_MDNS=…` / `PI_IP=…`; `kiosk-service.sh` also takes `PI_HOST=user@host`.
 

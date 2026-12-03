@@ -24,7 +24,7 @@ The sections stack from top to bottom: Header 8%, Photo+Calendar 74%, Electricit
 | Electricity | `services/tibber.ts` | `useElectricity` | Tibber GraphQL directly | 5 min |
 | Live power | `services/tibber.ts` (`TibberLiveConnection`) | `useLiveMeasurement` | Tibber WebSocket directly | stream; see Tibber socket under Resilience |
 | Calendar | `services/calendar.ts` | `useCalendar` | backend `/api/calendar/events` | 15 min; 60 s retry on error |
-| Photos | `services/photos.ts` | `usePhotos` | backend `/api/photos`, falls back to `/photos.json` | 10 min; 60 s retry on error |
+| Photos | `services/photos.ts` | `usePhotos` | backend `/api/photos` (no static fallback: iCloud URLs expire) | 30 s after the response's `expiresAt`, clamped to 30 s – 10 min; 60 s retry on error; a broken image forces a refetch, at most once per 30 s |
 
 The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part of Tibber's `total`; it comes from config with separate day and night rates.
 
@@ -42,6 +42,7 @@ The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part o
 | Version poll | `hooks/useVersionCheck.ts` | `/api/version` every 30 s; a new version → clear storage and reload. There is no in-page freeze watchdog: it would run in the same event loop it is meant to watch |
 | Tibber socket | `services/tibber.ts`, `hooks/useLiveMeasurement.ts` | State machine, `safeSend()`. Every state has a way out: CONNECTING/OPEN 25 s and SUBSCRIBED 40 s timeouts → force reconnect; ERROR 10 s → close; close → retry with backoff 1 s → 30 s (reset only by data); DATA_FLOWING with no `next` message for 20 s → force reconnect (`useLiveMeasurement`) |
 | Connectivity banner | `hooks/useConnectivity.ts` | Checks every 10 s |
+| Photo slideshow | `hooks/usePhotos.ts`, `components/sections/PhotoSlideshow/` | Advances only to photos that have preloaded (looks up to 3 ahead, else stays). Crossfades on photo identity (`id`), so a renewed URL never replaces an image already on screen. The crossfade starts only once the new image has loaded: until then it is `invisible` and the last photo that rendered stays at full opacity underneath. A failed image is `hidden`, its URL is never stepped back onto, and a refetch is triggered. `next()` skips failed photos; when a list hits the failure cap, the next list continues past the photos already tried. A list is trusted until 60 s before `urlsExpireAt`: after that the slideshow stays on the current photo and refetches. At most 6 failed preloads per list. Fetch attempts time out after 15 s, and a fetch still running after 2 min no longer blocks new ones |
 
 ## Styling
 - Tailwind only. The calendar uses glass effects (`backdrop-blur`, `bg-white/10`), and the blur is kept low. Chromium on the Pi 4 runs with GPU acceleration, but if rendering stutters, reduce the blur first.

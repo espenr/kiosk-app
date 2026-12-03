@@ -3,13 +3,25 @@
  */
 
 export interface Photo {
+  /** iCloud photoGuid */
+  id: string;
   url: string;
+}
+
+/** Result of one full iCloud fetch */
+export interface PhotoFetchResult {
+  photos: Photo[];
+  /** Local-clock epoch ms at which the earliest of the returned URLs stops working */
+  urlsExpireAt: number;
 }
 
 export interface PhotosResponse {
   photos: Photo[];
   cached: boolean;
+  /** ISO time of the backend's next planned refresh */
   expiresAt: string;
+  /** ISO time (local clock) at which the earliest returned URL expires */
+  urlsExpireAt: string;
 }
 
 export interface HealthResponse {
@@ -17,30 +29,61 @@ export interface HealthResponse {
   uptime: number;
   cacheAge: number | null;
   photoCount: number;
+  /** ISO time (local clock) at which the cached URLs expire, or null with no cache */
+  photosExpireAt: string | null;
 }
 
 export interface CacheEntry<T> {
   data: T;
+  /** Album the entry was fetched from; another album URL is a cache miss */
+  albumUrl: string;
+  /** When the entry was stored (epoch ms) */
   timestamp: number;
-  expiresAt: number;
+  /** After this the entry is stale: still served, but a background refresh starts */
+  refreshAt: number;
+  /** After this the entry is never served (URLs are about to die) */
+  hardExpiry: number;
+  /** Local-clock expiry of the earliest URL in the entry */
+  urlsExpireAt: number;
+}
+
+/** One size variant of a webstream photo. iCloud sends every number as a string. */
+export interface ICloudDerivative {
+  fileSize?: string;
+  checksum?: string;
+  width?: string;
+  height?: string;
+}
+
+export interface ICloudWebstreamPhoto {
+  photoGuid: string;
+  batchGuid?: string;
+  batchDateCreated?: string;
+  dateCreated?: string;
+  caption?: string;
+  width?: string;
+  height?: string;
+  /** Present as "video" for videos only */
+  mediaAssetType?: string;
+  /** Keyed by size key (e.g. "PosterFrame" for a video's still image) */
+  derivatives?: Record<string, ICloudDerivative>;
 }
 
 export interface ICloudWebstreamResponse {
-  photos?: Array<{
-    photoGuid: string;
-    derivatives?: Record<string, unknown>;
-  }>;
+  photos?: ICloudWebstreamPhoto[];
   'X-Apple-MMe-Host'?: string;
 }
 
+export interface ICloudAssetUrlItem {
+  url_location: string;
+  url_path: string;
+  /** ISO time in iCloud's clock, e.g. "2026-12-03T21:19:17Z" */
+  url_expiry?: string;
+}
+
 export interface ICloudAssetUrlsResponse {
-  items?: Record<
-    string,
-    {
-      url_location: string;
-      url_path: string;
-    }
-  >;
+  /** Keyed by derivative checksum */
+  items?: Record<string, ICloudAssetUrlItem>;
 }
 
 /**
