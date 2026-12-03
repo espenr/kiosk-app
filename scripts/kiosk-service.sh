@@ -4,7 +4,12 @@
 
 set -e
 
-PI_HOST="${PI_HOST:-pi@kiosk.local}"
+PI_USER="pi"
+PI_MDNS="${PI_MDNS:-kiosk.local}"
+PI_IP="${PI_IP:-192.168.50.37}"
+# PI_HOST (user@host) overrides both; otherwise the first ssh call picks the
+# mDNS name, or the reserved IP if mDNS does not answer.
+PI_HOST="${PI_HOST:-}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -45,6 +50,13 @@ EOF
 }
 
 run_ssh() {
+    if [ -z "$PI_HOST" ]; then
+        if ssh -o ConnectTimeout=3 -o BatchMode=yes "$PI_USER@$PI_MDNS" true &>/dev/null; then
+            PI_HOST="$PI_USER@$PI_MDNS"
+        else
+            PI_HOST="$PI_USER@$PI_IP"
+        fi
+    fi
     ssh "$PI_HOST" "$@"
 }
 

@@ -22,10 +22,10 @@ export function RecoveryPage() {
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
               <h2 className="text-xl font-semibold mb-4 text-blue-900">Step 1: SSH into the Pi</h2>
               <div className="bg-gray-900 text-gray-100 p-4 rounded font-mono text-sm overflow-x-auto">
-                <code>ssh pi@[kiosk-ip-address]</code>
+                <code>ssh pi@kiosk.local</code>
               </div>
               <p className="text-sm text-blue-800 mt-2">
-                Replace [kiosk-ip-address] with your Raspberry Pi's IP address (e.g., 192.168.50.37), or use kiosk.local
+                If kiosk.local does not resolve, use the Pi's IP address instead: ssh pi@192.168.50.37
               </p>
             </div>
 

@@ -34,6 +34,8 @@ Shell scripts and systemd units. Most of them run **on the Pi**, from `/var/www/
 | `setup-photo-server.sh`, `setup-auto-deploy.sh`, `setup-admin.sh`, `setup-unclutter.sh` | Pi, once | Installers for a fresh Pi |
 | `sync-photos.sh` | dev/Pi | Writes a static `photos.json` that the frontend falls back to |
 
+The dev scripts (`deploy.sh`, `setup-deploy.sh`, `kiosk-service.sh`, `refresh-tv.sh`, `verify-pi-config.sh`) reach the Pi as `pi@kiosk.local`, falling back to `192.168.50.37`. Override with `PI_MDNS=…` / `PI_IP=…`; `kiosk-service.sh` also takes `PI_HOST=user@host`.
+
 ## What to load
 | Task | Load | Skip |
 |---|---|---|
