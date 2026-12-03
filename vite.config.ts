@@ -1,17 +1,14 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import preact from '@preact/preset-vite';
 import { resolve } from 'path';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  // preset-vite aliases react, react-dom and react/jsx-runtime to preact/compat
+  plugins: [preact()],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
-      // Use Preact instead of React for smaller bundle size
-      'react': 'preact/compat',
-      'react-dom': 'preact/compat',
-      'react/jsx-runtime': 'preact/jsx-runtime',
     },
   },
   server: {
