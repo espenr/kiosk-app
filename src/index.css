@@ -5,7 +5,9 @@
 
 /* Custom CSS */
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* Self-hosted via @fontsource-variable/roboto (imported in main.tsx) so the
+     Pi renders the same font as dev machines instead of falling back to DejaVu */
+  font-family: 'Roboto Variable', Roboto, system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
