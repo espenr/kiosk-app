@@ -155,48 +155,46 @@ export async function fetchPhotosFromICloud(albumUrl: string): Promise<Photo[]> 
   console.log(`[Photo] Found ${derivativesByFilename.size} unique photos from ${items.length} derivatives`);
   console.log(`[Photo] Selecting best quality derivative for each photo...`);
 
-  // Select best derivative for each photo
-  const photos: Photo[] = [];
+  // Select best derivative for each photo. Dimension checks run with limited
+  // concurrency: done one at a time they take ~2 minutes on the Pi.
+  const entries = [...derivativesByFilename.values()];
+  const photos: Photo[] = new Array(entries.length);
+  const CONCURRENCY = 8;
+  let nextIndex = 0;
   let checkedCount = 0;
   let multiDerivCount = 0;
 
-  for (const [filename, derivatives] of derivativesByFilename) {
-    checkedCount++;
-
+  async function selectBest(derivatives: typeof items): Promise<Photo> {
+    const toUrl = (d: (typeof items)[number]) => `https://${d.url_location}${d.url_path}`;
     if (derivatives.length === 1) {
-      // Only one derivative, use it
-      photos.push({
-        url: `https://${derivatives[0].url_location}${derivatives[0].url_path}`,
-      });
-    } else {
-      // Multiple derivatives - check dimensions and select largest
-      multiDerivCount++;
-      let bestDerivative = derivatives[0];
-      let bestArea = 0;
-
-      for (const deriv of derivatives) {
-        const url = `https://${deriv.url_location}${deriv.url_path}`;
-        const dims = await getImageDimensions(url);
-
-        if (dims) {
-          const area = dims.width * dims.height;
-          if (area > bestArea) {
-            bestArea = area;
-            bestDerivative = deriv;
-          }
-        }
-      }
-
-      photos.push({
-        url: `https://${bestDerivative.url_location}${bestDerivative.url_path}`,
-      });
+      return { url: toUrl(derivatives[0]) };
     }
 
-    // Log progress every 20 photos
-    if (checkedCount % 20 === 0) {
-      console.log(`[Photo] Progress: ${checkedCount}/${derivativesByFilename.size} photos processed`);
+    multiDerivCount++;
+    const dims = await Promise.all(derivatives.map((d) => getImageDimensions(toUrl(d))));
+    let bestDerivative = derivatives[0];
+    let bestArea = 0;
+    dims.forEach((dim, i) => {
+      if (dim && dim.width * dim.height > bestArea) {
+        bestArea = dim.width * dim.height;
+        bestDerivative = derivatives[i];
+      }
+    });
+    return { url: toUrl(bestDerivative) };
+  }
+
+  async function worker(): Promise<void> {
+    while (nextIndex < entries.length) {
+      const i = nextIndex++;
+      photos[i] = await selectBest(entries[i]);
+      checkedCount++;
+      if (checkedCount % 20 === 0) {
+        console.log(`[Photo] Progress: ${checkedCount}/${entries.length} photos processed`);
+      }
     }
   }
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, entries.length) }, worker));
 
   console.log(`[Photo] Selected ${photos.length} photos (checked dimensions for ${multiDerivCount} multi-derivative photos)`);
 

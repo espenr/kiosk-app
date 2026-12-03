@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { fetchPhotosFromICloud } from './photos.js';
 import { getCachedPhotos, setCachedPhotos, getCacheInfo } from './cache.js';
-import type { PhotosResponse, HealthResponse } from './types.js';
+import type { Photo, PhotosResponse, HealthResponse } from './types.js';
 import {
   handleAuthStatus,
   handleInitSetup,
@@ -105,10 +105,16 @@ async function handlePhotos(res: ServerResponse): Promise<void> {
     return;
   }
 
-  // Check cache first
   const cached = getCachedPhotos();
 
-  if (cached && !cached.isStale) {
+  // Fresh or stale cache: answer immediately. Stale data triggers a background
+  // refresh, because a full iCloud fetch can outlast Nginx's 60s proxy timeout.
+  if (cached) {
+    if (cached.isStale) {
+      refreshPhotos(albumUrl).catch((err) => {
+        console.error('Background photo refresh failed:', err);
+      });
+    }
     const cacheInfo = getCacheInfo();
     const response: PhotosResponse = {
       photos: cached.photos,
@@ -119,12 +125,9 @@ async function handlePhotos(res: ServerResponse): Promise<void> {
     return;
   }
 
-  // Fetch fresh photos
+  // Empty cache (e.g. right after a restart): wait for the shared in-flight fetch
   try {
-    console.log('Fetching fresh photos from iCloud...');
-    const photos = await fetchPhotosFromICloud(albumUrl);
-    setCachedPhotos(photos);
-
+    const photos = await refreshPhotos(albumUrl);
     const cacheInfo = getCacheInfo();
     const response: PhotosResponse = {
       photos,
@@ -132,25 +135,32 @@ async function handlePhotos(res: ServerResponse): Promise<void> {
       expiresAt: cacheInfo.expiresAt || new Date().toISOString(),
     };
     sendJson(res, 200, response);
-    console.log(`Fetched ${photos.length} photos`);
   } catch (err) {
     console.error('Failed to fetch photos:', err);
-
-    // Return stale cache if available
-    if (cached) {
-      console.log('Returning stale cache');
-      const cacheInfo = getCacheInfo();
-      const response: PhotosResponse = {
-        photos: cached.photos,
-        cached: true,
-        expiresAt: cacheInfo.expiresAt || new Date().toISOString(),
-      };
-      sendJson(res, 200, response);
-      return;
-    }
-
     sendJson(res, 500, { error: 'Failed to fetch photos from iCloud' });
   }
+}
+
+let photoRefresh: Promise<Photo[]> | null = null;
+
+/**
+ * Fetch photos from iCloud and update the cache. Concurrent callers share one
+ * in-flight fetch instead of each starting their own.
+ */
+function refreshPhotos(albumUrl: string): Promise<Photo[]> {
+  if (!photoRefresh) {
+    console.log('Fetching fresh photos from iCloud...');
+    photoRefresh = fetchPhotosFromICloud(albumUrl)
+      .then((photos) => {
+        setCachedPhotos(photos);
+        console.log(`Fetched ${photos.length} photos`);
+        return photos;
+      })
+      .finally(() => {
+        photoRefresh = null;
+      });
+  }
+  return photoRefresh;
 }
 
 /**

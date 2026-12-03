@@ -44,8 +44,9 @@ export function PhotoSlideshow() {
     );
   }
 
-  // Error or not configured state
-  if (error || !isConfigured) {
+  // Error or not configured state. A failed refresh keeps showing the
+  // photos already loaded; the error screen is only for having none.
+  if (!isConfigured) {
     return (
       <div className="h-full w-full bg-gray-900 flex items-center justify-center">
         <div className="text-center text-gray-500 px-4">

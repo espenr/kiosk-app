@@ -39,6 +39,7 @@ export function usePhotos(): UsePhotosResult {
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const preloadedRef = useRef<Set<string>>(new Set());
+  const errorRef = useRef<string | null>(null);
 
   // Fetch photos from JSON file
   const fetchData = useCallback(async (force = false) => {
@@ -50,8 +51,7 @@ export function usePhotos(): UsePhotosResult {
     }
 
     setIsLoading(true);
-    const hadError = error !== null; // Capture at call time to avoid stale closure
-    setError(null);
+    const hadError = errorRef.current !== null;
 
     try {
       const data = await fetchPhotos();
@@ -63,6 +63,7 @@ export function usePhotos(): UsePhotosResult {
       if (hadError) {
         console.log('[Photos] Automatically recovered from error');
       }
+      errorRef.current = null;
       setError(null);
 
       // Initialize to random index on first load, or keep current if valid
@@ -77,6 +78,7 @@ export function usePhotos(): UsePhotosResult {
     } catch (err) {
       console.error('[Photos] Fetch error (will retry):', err);
       const errorMessage = err instanceof Error ? err.message : 'Kunne ikke hente bilder';
+      errorRef.current = errorMessage;
       setError(errorMessage);
 
       // Keep showing old photos if available (don't break slideshow)
@@ -87,7 +89,7 @@ export function usePhotos(): UsePhotosResult {
     } finally {
       setIsLoading(false);
     }
-  }, [error]);
+  }, []);
 
   // Initial fetch
   useEffect(() => {
