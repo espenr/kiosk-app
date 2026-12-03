@@ -6,6 +6,7 @@ import ThemeWrapper from './components/theme/ThemeWrapper';
 import { checkVersionAndClearCache } from './utils/versionBootstrap';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { setupGlobalErrorHandlers } from './utils/errorRecovery';
+import '@fontsource-variable/roboto/wght.css';
 import './index.css';
 
 /**
