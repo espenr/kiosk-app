@@ -34,8 +34,7 @@ function App() {
   // Check for version updates and reload when new version deployed
   useVersionCheck();
 
-  // Hidden for a long time (TV asleep, tab in background) -> reload for a clean start.
-  // The Tibber socket reconnects itself on wake (see useLiveMeasurement).
+  // Hidden for a long time (background tab) -> reload for a clean start.
   usePageVisibility({ reloadAfterHiddenMs: RELOAD_AFTER_HIDDEN_MS });
 
   return (

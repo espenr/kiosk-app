@@ -22,7 +22,7 @@ The sections stack from top to bottom: Header 8%, Photo+Calendar 74%, Electricit
 | Weather | `services/weather.ts` | `useWeather` | Met.no directly from the browser | 30 min |
 | Transport | `services/entur.ts` | `useTransport` | Entur GraphQL directly | 60 s |
 | Electricity | `services/tibber.ts` | `useElectricity` | Tibber GraphQL directly | 5 min |
-| Live power | `services/tibber.ts` (`TibberLiveConnection`) | `useLiveMeasurement` | Tibber WebSocket directly | stream; reconnects after 20 s without data |
+| Live power | `services/tibber.ts` (`TibberLiveConnection`) | `useLiveMeasurement` | Tibber WebSocket directly | stream; see Tibber socket under Resilience |
 | Calendar | `services/calendar.ts` | `useCalendar` | backend `/api/calendar/events` | 15 min; 60 s retry on error |
 | Photos | `services/photos.ts` | `usePhotos` | backend `/api/photos`, falls back to `/photos.json` | 10 min; 60 s retry on error |
 
@@ -38,9 +38,9 @@ The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part o
 |---|---|---|
 | Error boundary | `components/ErrorBoundary.tsx` | Red overlay, reloads after 10 s |
 | Global handlers | `utils/errorRecovery.ts` | 5 errors within 60 s → reload |
-| Visibility | `hooks/usePageVisibility.ts` (used by `App.tsx` and `useLiveMeasurement`) | Hidden > 5 min (measured from the hide event) → reload; when visible again, `useLiveMeasurement` checks connectivity and force-reconnects the Tibber socket |
+| Visibility | `hooks/usePageVisibility.ts` (used by `App.tsx`) | Hidden > 5 min (measured from the hide event) → reload. Never fires on the Pi: CEC standby only switches the panel off and DPMS is disabled, so the page is never hidden and nothing in the app sees the TV turn on or off |
 | Version poll | `hooks/useVersionCheck.ts` | `/api/version` every 30 s; a new version → clear storage and reload. There is no in-page freeze watchdog: it would run in the same event loop it is meant to watch |
-| Tibber socket | `services/tibber.ts` | State machine, `safeSend()`, backoff up to 30 s |
+| Tibber socket | `services/tibber.ts`, `hooks/useLiveMeasurement.ts` | State machine, `safeSend()`. Every state has a way out: CONNECTING/OPEN 25 s and SUBSCRIBED 40 s timeouts → force reconnect; ERROR 10 s → close; close → retry with backoff 1 s → 30 s (reset only by data); DATA_FLOWING with no `next` message for 20 s → force reconnect (`useLiveMeasurement`) |
 | Connectivity banner | `hooks/useConnectivity.ts` | Checks every 10 s |
 
 ## Styling

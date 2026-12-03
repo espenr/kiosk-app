@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { TibberLiveConnection, LiveMeasurement, ConnectionState } from '../services/tibber';
-import { checkConnectivity } from '../services/connectivity';
-import { usePageVisibility } from './usePageVisibility';
 
 const STALENESS_WARNING_MS = 10 * 1000;  // 10 seconds (adjusted for 3s throttling)
 const STALENESS_ERROR_MS = 20 * 1000;    // 20 seconds (adjusted for 3s throttling)
@@ -77,26 +75,13 @@ export function useLiveMeasurement(
     };
   }, [token, homeId, realTimeEnabled, handleMeasurement, handleError, handleStateChange]);
 
-  // Reconnect right away when the page becomes visible again (TV wake), instead
-  // of waiting for the staleness check. The connection is read at call time.
-  usePageVisibility({
-    onVisible: async () => {
-      if (!connectionRef.current) return;
-      const isOnline = await checkConnectivity();
-      if (!isOnline) {
-        console.warn('[LiveMeasurement] Page visible but offline; socket backoff will retry');
-        return;
-      }
-      // Re-read after the await: the connection may have been replaced or torn down
-      connectionRef.current?.forceReconnect('page visible again');
-    },
-  });
-
   // Throttled state updates every 3 seconds
   useEffect(() => {
     const interval = setInterval(() => {
       if (bufferedMeasurementRef.current) {
         setMeasurement(bufferedMeasurementRef.current);
+        // Empty the buffer so a stalled stream is not reported as fresh every 3 s
+        bufferedMeasurementRef.current = null;
         setError(null);
         setFreshness('fresh');
       }

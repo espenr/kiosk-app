@@ -320,7 +320,20 @@ export class TibberLiveConnection {
       [ConnectionState.SUBSCRIBED]: 40000,   // 30s → 40s (more time for first data)
     };
 
-    if (newState in timeouts) {
+    // A protocol 'error' message leaves the socket open in ERROR, which nothing else
+    // leaves: the staleness check only runs in DATA_FLOWING. Close the socket so
+    // onclose schedules a reconnect with the usual backoff.
+    if (newState === ConnectionState.ERROR) {
+      this.stateTimeoutId = setTimeout(() => {
+        if (this.connectionState !== ConnectionState.ERROR) return;
+        console.warn('[Tibber] Still in ERROR state, closing socket to reconnect');
+        if (this.ws) {
+          this.ws.close();
+        } else {
+          this.scheduleReconnect();
+        }
+      }, 10000);
+    } else if (newState in timeouts) {
       this.stateTimeoutId = setTimeout(() => {
         console.warn(`[Tibber] Timeout in ${newState} state, forcing reconnect`);
         this.transitionToState(ConnectionState.ERROR, `timeout in ${newState}`);
@@ -365,7 +378,6 @@ export class TibberLiveConnection {
 
       this.ws.onmessage = (event) => {
         const message = JSON.parse(event.data);
-        this.lastMessageTime = Date.now();
 
         switch (message.type) {
           case 'connection_ack':
@@ -379,12 +391,15 @@ export class TibberLiveConnection {
                 variables: { homeId: this.homeId },
               },
             });
-            this.reconnectAttempts = 0;
             break;
 
           case 'next':
             // Received data
             if (message.payload?.data?.liveMeasurement) {
+              // Only data counts as a sign of life for the staleness check, and only
+              // data resets the backoff (an ack followed by an error must not).
+              this.lastMessageTime = Date.now();
+              this.reconnectAttempts = 0;
               this.transitionToState(ConnectionState.DATA_FLOWING, 'first measurement received');
               const data = message.payload.data.liveMeasurement;
               this.onMeasurement({
