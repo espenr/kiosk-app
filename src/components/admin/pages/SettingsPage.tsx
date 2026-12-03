@@ -15,6 +15,8 @@ import type { KioskConfig } from '../../../contexts/ConfigContext';
 import type { StopPlaceSuggestion } from '../../../services/entur';
 import versionInfo from '../../../version.json';
 
+type EditableSection = Exclude<keyof KioskConfig, 'lastModified'>;
+
 export function SettingsPage() {
   const { syncWithServer, setIsDirty } = useConfig();
   const [config, setConfig] = useState<KioskConfig | null>(null);
@@ -169,24 +171,22 @@ export function SettingsPage() {
     }
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const updateField = (section: keyof KioskConfig, field: string, value: any) => {
+  // Functional update: several calls in one handler (e.g. picking a stop sets four
+  // location fields) must each build on the previous one, not on the same stale
+  // `config`. A missing optional section (transport) is created.
+  const updateField = <S extends EditableSection, K extends keyof NonNullable<KioskConfig[S]>>(
+    section: S,
+    field: K,
+    value: NonNullable<KioskConfig[S]>[K]
+  ) => {
     if (!config) return;
 
     // Set dirty flag when user starts editing
     setIsDirty(true);
 
-    const currentSection = config[section];
-    // Only spread if current section is an object
-    if (typeof currentSection === 'object' && currentSection !== null) {
-      setConfig({
-        ...config,
-        [section]: {
-          ...currentSection,
-          [field]: value,
-        },
-      });
-    }
+    setConfig((prev) =>
+      prev ? ({ ...prev, [section]: { ...(prev[section] ?? {}), [field]: value } } as KioskConfig) : prev
+    );
   };
 
   if (loading) {
