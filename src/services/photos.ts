@@ -24,7 +24,9 @@ interface ApiResponse {
 }
 
 /**
- * Fetch with exponential backoff retry logic
+ * Fetch with exponential backoff retry logic.
+ * maxRetries is the total number of attempts, so the defaults (3 attempts,
+ * 2 s base) give 2 retries, waiting 2 s and then 4 s.
  */
 async function fetchWithRetry(
   url: string,
@@ -41,7 +43,7 @@ async function fetchWithRetry(
       lastError = err as Error;
 
       if (attempt < maxRetries - 1) {
-        const delay = baseDelay * Math.pow(2, attempt); // Exponential backoff: 2s, 4s, 8s
+        const delay = baseDelay * Math.pow(2, attempt); // 2s, then 4s (no wait after the last attempt)
         console.warn(
           `[Photos] Fetch failed (attempt ${attempt + 1}/${maxRetries}), retrying in ${delay}ms...`,
           err
