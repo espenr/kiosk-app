@@ -207,7 +207,14 @@ function handleVersion(res: ServerResponse): void {
  * Request handler
  */
 async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const url = req.url || '/';
+  // Route on the pathname only, so a query string (e.g. a cache-buster) still matches
+  let url: string;
+  try {
+    url = new URL(req.url || '/', 'http://localhost').pathname;
+  } catch {
+    sendJson(res, 400, { error: 'Bad request' });
+    return;
+  }
 
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
