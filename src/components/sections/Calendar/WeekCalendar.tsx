@@ -15,7 +15,7 @@ import { getEventsForDay, formatEventTime, CalendarEvent } from '../../../servic
 export function WeekCalendar() {
   const { events, isLoading, error, isConfigured } = useCalendar();
 
-  // Generate 7 days starting from today
+  // Generate 5 days starting from today
   const days = getWeekDays();
 
   // Not configured state

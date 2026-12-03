@@ -69,7 +69,7 @@ export function PhotoSlideshow() {
             {error || 'Ingen bilder konfigurert'}
           </div>
           <div className="text-xs mt-2 opacity-70">
-            Kjør sync-photos.sh for å hente bilder
+            Sett iCloud Shared Album URL under Photo Slideshow i /admin
           </div>
         </div>
       </div>

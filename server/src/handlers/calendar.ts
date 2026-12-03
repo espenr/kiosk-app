@@ -1,7 +1,8 @@
 /**
  * Calendar API handler - Proxies requests to Google Calendar API
  *
- * Keeps calendar credentials (client secret, refresh token) server-side
+ * Keeps the Google service account key server-side (signs a JWT and
+ * exchanges it for a short-lived access token)
  * and exposes only the calendar events to the frontend.
  */
 
@@ -91,7 +92,7 @@ function generateServiceAccountJWT(serviceAccountKey: string): string {
 }
 
 /**
- * Exchange JWT for access token via Google OAuth
+ * Exchange the signed service account JWT for an access token (JWT bearer grant)
  */
 async function exchangeJWTForAccessToken(jwt: string): Promise<string> {
   const response = await fetch('https://oauth2.googleapis.com/token', {

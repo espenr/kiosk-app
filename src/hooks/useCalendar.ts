@@ -31,7 +31,7 @@ export function invalidateCalendarCache(): void {
 
 /**
  * Hook to fetch and manage calendar data from backend API
- * Backend handles OAuth and Google Calendar API calls
+ * Backend handles service account auth and Google Calendar API calls
  */
 export function useCalendar(): UseCalendarResult {
   const { config } = useConfig();

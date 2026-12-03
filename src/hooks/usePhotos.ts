@@ -26,7 +26,7 @@ let cacheTimestamp = 0;
 
 /**
  * Hook to manage photo slideshow state
- * Loads photos from /photos.json and handles slideshow timing
+ * Loads photos from /api/photos (falls back to /photos.json) and handles slideshow timing
  */
 export function usePhotos(): UsePhotosResult {
   const { config } = useConfig();
