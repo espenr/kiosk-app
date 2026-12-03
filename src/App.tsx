@@ -1,6 +1,4 @@
-import type { VNode } from 'preact';
 import { Router, Route } from 'preact-router';
-import type { ReactNode } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { Header } from './components/sections/Header/Header';
 import { PhotoSlideshow } from './components/sections/PhotoSlideshow/PhotoSlideshow';
@@ -13,19 +11,14 @@ import { usePageVisibility } from './hooks/usePageVisibility';
 
 const RELOAD_AFTER_HIDDEN_MS = 5 * 60 * 1000;
 
-// DashboardLayout types its slots as React's ReactNode, while JSX here is compiled
-// by Preact. They are the same thing at runtime; this keeps the type bridge in one
-// typed place instead of an `any` cast per slot.
-const slot = (node: VNode): ReactNode => node as unknown as ReactNode;
-
 function Dashboard() {
   return (
     <DashboardLayout
-      header={slot(<Header />)}
-      photoSlideshow={slot(<PhotoSlideshow />)}
-      calendar={slot(<WeekCalendar />)}
-      electricity={slot(<Electricity />)}
-      transport={slot(<Transport />)}
+      header={<Header />}
+      photoSlideshow={<PhotoSlideshow />}
+      calendar={<WeekCalendar />}
+      electricity={<Electricity />}
+      transport={<Transport />}
     />
   );
 }
