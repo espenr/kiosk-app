@@ -72,6 +72,6 @@ export default {
   plugins: [],
   // Ensure compatibility with Chakra UI during transition
   corePlugins: {
-    preflight: false, // Disable Tailwind's reset to avoid conflicts with Chakra
+    preflight: false, // Off: components rely on browser defaults (content-box); see src/CONTEXT.md
   },
 }
