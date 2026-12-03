@@ -27,7 +27,7 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
   - `throttled=0x0`
   - ingen I/O-feil
 - **TV tilkoblet (2026-12-03):** skjerm, rotasjon og CEC av/på er verifisert. Klokkeproblem ved oppstart er fikset, se §3b i `PI4_MIGRATION.md`.
-- **SSH:** `ssh pi@192.168.50.37` eller `ssh pi@pi.local`.
+- **SSH:** `ssh pi@kiosk.local` eller `ssh pi@192.168.50.37`.
   - Nøkkelen på dev-maskinen er lagt inn på kortet. Kortet godkjente bare en eldre nøkkel.
   - `sudo` krever ikke passord. Passordet til `pi` er ukjent.
 - **Backup:** `~/kiosk-sd-2026-11-14.img` med `.sha256` er kontrollert og urørt.
@@ -36,7 +36,7 @@ Dette dokumentet gjentar den ikke, men gir bare kontekst og nåværende tilstand
 ## Neste steg
 1. ~~Koble til TV-en og sjekk skjerm, rotasjon og CEC~~: gjort 2026-12-03.
 2. Oppgrader kjernen etter at skjermen er bekreftet: v8 6.12.47 → 6.12.62 er tilgjengelig.
-3. Følg §4 for å bytte navn til `kiosk`. Slå av cloud-init først.
+3. ~~Bytt navn til `kiosk`~~: gjort 2026-12-03, se §4a. Det avdekket en Chromium-lås og en feil i auto-update, begge fikset.
 4. Følg §5 for repo-endringene. IP-en er nå avgjort: **`.37`**. Nytt punkt: oppryddingen av releaser i `auto-update.sh`, siden det lå 21 gamle på Pi-en.
 5. Vurder å bytte passordet til `pi`. Hashen ble eksponert i en chat-økt.
 6. Vurder å utvide filsystemet eller flytte til et større kort senere. Det er 5,4 GB ledig nå.

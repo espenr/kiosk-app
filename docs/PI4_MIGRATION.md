@@ -2,9 +2,9 @@
 
 **Started:** 2026-11-14
 **Status (2026-12-03):** The Pi 4 runs the dashboard on the TV from the **original card** at **`192.168.50.37`**
-(Wi-Fi, DHCP reservation). All §3 checks pass, including display, rotation and CEC. Results: [§3a](#3a-first-boot-log-2026-12-03).
-A boot-time clock problem was found and fixed ([§3b](#3b-boot-clock-fix-2026-12-03)).
-Next step: rename to `kiosk` (§4), then the repo changes (§5).
+(Wi-Fi, DHCP reservation), renamed to **`kiosk` / `kiosk.local`** (§4). All §3 checks pass, including display, rotation
+and CEC. Results: [§3a](#3a-first-boot-log-2026-12-03). A boot-time clock problem was found and fixed ([§3b](#3b-boot-clock-fix-2026-12-03)).
+Next step: the remaining repo changes (§5).
 Backup: `~/kiosk-sd-2026-11-14.img` (+ `.sha256`) on the dev machine, verified 2026-11-14.
 Session context and open questions: [`PI4_HANDOFF.md`](PI4_HANDOFF.md).
 
@@ -179,6 +179,21 @@ What else the rename affects:
 - **The app is unaffected.** Calendar uses a service account, so there are no OAuth redirect URIs. The auto-updater only talks to
   `api.github.com`, and nginx uses `server_name _`.
 - **Bookmarks** to `http://pi.local/admin` (phones, browsers) must be updated.
+- **Chromium's profile lock embeds the hostname.** After the rename, `SingletonLock -> pi-1680` made Chromium exit
+  with code 21 ("profile in use by another computer (pi)") in a restart loop. `kiosk.service` now removes the
+  `Singleton*` files in `ExecStartPre`.
+
+### 4a. Rename log (2026-12-03)
+
+Done as above. `kiosk.local` resolves to `.37`, and the host key is unchanged (`SHA256:ys/TeRX…`, added to `known_hosts` for
+`kiosk.local`). After the reboot, Chromium hit the stale profile lock above. Removing the lock fixed it.
+
+The first auto-update after the rename (`v2026.12.03.160`) switched the symlink and restarted the backend, but then
+**exited with status 1** at "Waiting for backend to initialize…". Cause: `((wait_count++))` under `set -e`
+returns 1 when the counter is 0, so the script dies whenever the backend isn't up on the first health check.
+Everything after that step never ran: the browser refresh, `verify_deployment` and **`cleanup_old_versions`**. That is why
+21 releases had piled up. Fixed to `wait_count=$((wait_count + 1))`. The fixed script was also copied into the
+live release on the Pi, because the updater runs the *current* release's copy.
 
 ---
 
@@ -186,7 +201,7 @@ What else the rename affects:
 
 - [ ] `scripts/deploy.sh` and `scripts/setup-deploy.sh`: today they disagree (`pi` + `.214` vs. `.37`). Make them
       the same and overridable: `PI_MDNS="${PI_MDNS:-kiosk.local}"`, `PI_IP="${PI_IP:-192.168.50.37}"` (reserved 2026-12-03)
-- [ ] Fix the release cleanup in `scripts/auto-update.sh`, which should keep only 3 releases. 21 had piled up on the card.
+- [x] Fix the release cleanup in `scripts/auto-update.sh`, which should keep only 3 releases. 21 had piled up on the card. Root cause in §4a.
 - [ ] `pi.local` → `kiosk.local` in `CLAUDE.md`, `README.md`, `scripts/refresh-tv.sh`,
       `scripts/verify-pi-config.sh`, `src/**/RecoveryPage.tsx`
 - [ ] Hardware, OS and IP in `docs/architecture/raspberry-pi-infrastructure.md` and on the "Target Device" line in `CLAUDE.md`

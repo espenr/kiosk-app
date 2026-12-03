@@ -141,7 +141,7 @@ restart_services() {
             break
         fi
         sleep 1
-        ((wait_count++))
+        wait_count=$((wait_count + 1))  # not ((wait_count++)): returns 1 at 0 and trips set -e
     done
 
     if ! $backend_ready; then

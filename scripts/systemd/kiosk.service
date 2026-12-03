@@ -11,6 +11,9 @@ Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
 Environment=GNOME_KEYRING_CONTROL=
 TimeoutStartSec=180
 ExecStartPre=/bin/sleep 10
+# Chromium's profile lock embeds the hostname; a stale lock (e.g. after a rename or crash)
+# makes Chromium exit with code 21. Only this unit runs Chromium, so the lock is never live here.
+ExecStartPre=/bin/rm -f %h/.config/chromium/SingletonLock %h/.config/chromium/SingletonSocket %h/.config/chromium/SingletonCookie
 ExecStartPre=-/bin/sh /var/www/kiosk/scripts/wait-for-time-sync.sh 90
 ExecStartPre=/usr/bin/xrandr --output HDMI-1 --rotate left
 ExecStartPre=/usr/bin/xset s off -dpms
