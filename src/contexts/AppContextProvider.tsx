@@ -1,19 +1,15 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import type { ComponentChildren } from 'preact';
 import { ConfigProvider } from './ConfigContext';
-import { ThemeProvider } from './ThemeContext';
 
 /**
- * Central context provider that combines all application contexts
+ * Central context provider that combines all application contexts.
+ *
+ * Takes Preact children because main.tsx mounts with Preact's render().
+ * ConfigProvider is typed with React's ReactNode (react is aliased to
+ * preact/compat at build time, but the types still come from @types/react),
+ * so the children are re-typed once here.
  */
-export function AppContextProvider({ children }: { children: ReactNode }) {
-  // Type assertions needed for Preact/React compatibility
-  /* eslint-disable @typescript-eslint/no-explicit-any */
-  return (
-    (<ConfigProvider>
-      {(<ThemeProvider>
-        {children as any}
-      </ThemeProvider>) as any}
-    </ConfigProvider>) as any
-  );
-  /* eslint-enable @typescript-eslint/no-explicit-any */
+export function AppContextProvider({ children }: { children: ComponentChildren }) {
+  return <ConfigProvider>{children as ReactNode}</ConfigProvider>;
 }
