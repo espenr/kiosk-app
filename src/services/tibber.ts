@@ -445,7 +445,14 @@ export class TibberLiveConnection {
     }
 
     if (this.ws) {
-      this.ws.close();
+      // Detach handlers first: close() fires onclose asynchronously, which would
+      // otherwise null out a newer socket and schedule a second reconnect.
+      const ws = this.ws;
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      ws.close();
       this.ws = null;
     }
   }
@@ -462,9 +469,9 @@ export class TibberLiveConnection {
     return this.connectionState;
   }
 
-  forceReconnect() {
-    console.log('[Tibber] Force reconnecting due to stale data');
-    this.transitionToState(ConnectionState.STALE, 'data stale, forcing reconnect');
+  forceReconnect(reason = 'data stale') {
+    console.log(`[Tibber] Force reconnecting (${reason})`);
+    this.transitionToState(ConnectionState.STALE, `${reason}, forcing reconnect`);
     this.reconnectAttempts = 0; // Reset counter
     this.disconnect();
     this.connect();
