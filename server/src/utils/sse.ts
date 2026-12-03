@@ -21,6 +21,8 @@ export function addSSEClient(res: ServerResponse): void {
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
     'Access-Control-Allow-Origin': '*',
+    // Tell nginx not to buffer this response, so events reach the browser at once
+    'X-Accel-Buffering': 'no',
   });
 
   // Send initial connection confirmation
@@ -30,20 +32,17 @@ export function addSSEClient(res: ServerResponse): void {
   sseClients.add(res);
   console.log(`[SSE] Client connected (total: ${sseClients.size})`);
 
+  // Keep connection alive with periodic heartbeats (every 30s)
+  const heartbeatInterval = setInterval(() => {
+    res.write(': heartbeat\n\n');
+  }, 30000);
+
   // Remove client on disconnect
   res.on('close', () => {
+    clearInterval(heartbeatInterval);
     sseClients.delete(res);
     console.log(`[SSE] Client disconnected (total: ${sseClients.size})`);
   });
-
-  // Keep connection alive with periodic heartbeats (every 30s)
-  const heartbeatInterval = setInterval(() => {
-    if (sseClients.has(res)) {
-      res.write(': heartbeat\n\n');
-    } else {
-      clearInterval(heartbeatInterval);
-    }
-  }, 30000);
 }
 
 /**

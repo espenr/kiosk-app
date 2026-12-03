@@ -26,10 +26,10 @@ Its own build is `npm run build` here, which emits `dist/index.js`.
 | Config read/write, SSE | `src/handlers/config.ts`, `src/utils/storage.ts`, `src/utils/sse.ts` | photos |
 
 ## Routes (`src/index.ts`)
-Routing matches `req.url` exactly, so a query string makes the request a 404.
+Routing matches the pathname of `req.url` exactly; the query string is ignored, so `/api/photos?x=1` hits `/api/photos`.
 - **Public:**
   - `GET /api/health`, `/api/version`, `/api/photos`, `/api/config/public`, `/api/calendar/events`
-  - `GET /api/config/updates` (SSE)
+  - `GET /api/config/updates` (SSE; heartbeat comment every 30 s, sends `X-Accel-Buffering: no` so nginx streams it)
   - `GET /api/auth/status`, `POST /api/auth/{init-setup,complete-setup,login,logout}`
 - **Session cookie required:** `GET /api/config`, `PATCH /api/config/auto`
 - **Session + PIN required:** `PUT /api/config`, `POST /api/config/factory-reset`
