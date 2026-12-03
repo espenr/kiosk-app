@@ -39,7 +39,20 @@ npm run typecheck && npm run lint   # must pass before every commit; CI runs the
 npm run build
 ```
 
-There are no automated tests. Check changes in the dev server or the emulator before pushing, because `main` goes straight to the TV.
+CI runs a smoke test before it creates a release, and a failure stops the release. `.github/scripts/smoke.mjs` starts the built backend on port 3001 with an empty data dir, serves `dist/` with `/api` proxied to it, and checks in headless Chrome at 1080x1920 that:
+
+- `GET /api/health` returns `ok`
+- `/` renders the header, the photo/calendar section, electricity and transport, with no uncaught errors
+- `/admin` redirects to the setup page
+
+It does not check data from Met.no, Entur, Tibber or iCloud. Run it locally after a build (ports 3001 and 4173 must be free):
+
+```bash
+npm run build && (cd server && npm run build)
+node .github/scripts/smoke.mjs                  # SMOKE_OFFLINE=1 blocks all external requests
+```
+
+That is the only automated test, so check changes in the dev server or the emulator before pushing, because `main` goes straight to the TV.
 
 ## License
 

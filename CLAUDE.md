@@ -30,10 +30,11 @@ kiosk-app/
 | `./scripts/start-dev.sh [status\|stop\|restart]` | Vite on :3002 + backend on :3003 (log `/tmp/kiosk-dev-backend.log`) |
 | `npm run typecheck && npm run lint` | **Run before every commit.** Both must pass with zero warnings |
 | `npm run build` | `tsc && vite build` |
+| `npm run build && (cd server && npm run build) && node .github/scripts/smoke.mjs` | Smoke test CI runs before every release (`SMOKE_OFFLINE=1` blocks external APIs) |
 | `npm run deploy` | Manual rsync deploy to the Pi (`scripts/deploy.sh`) |
 
 - Typecheck needs `src/version.json`, which is gitignored and written by CI. Locally: `echo '{"version":"dev"}' > src/version.json`.
-- **Every push to `main` becomes a release, and the Pi installs it within ~5 minutes.** There are no automated tests, so check changes locally first.
+- **Every push to `main` becomes a release, and the Pi installs it within ~5 minutes.** The only automated test is the CI smoke test (`.github/scripts/smoke.mjs`: `/api/health`, dashboard layout, `/admin` → setup, no uncaught errors), so check behaviour locally first.
 - Screenshot of the real TV: `ssh pi@kiosk.local 'DISPLAY=:0 scrot /tmp/s.png' && scp pi@kiosk.local:/tmp/s.png /tmp/kiosk.png`
 
 ## Conventions

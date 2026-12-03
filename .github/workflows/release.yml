@@ -23,6 +23,13 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      # Puppeteer downloads Chrome during npm ci; cache it so the smoke test adds little time.
+      - name: Cache Puppeteer browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install dependencies
         run: npm ci
 
@@ -49,6 +56,15 @@ jobs:
           cd server
           npm ci
           npm run build
+
+      # Starts server/dist on :3001 with an empty data dir, serves dist/ with /api proxied,
+      # and checks /api/health, the dashboard layout and the /admin -> /admin/setup redirect
+      # in headless Chrome (--no-sandbox). A failure here stops the release.
+      - name: Smoke test
+        timeout-minutes: 5
+        run: |
+          npx puppeteer browsers install chrome
+          node .github/scripts/smoke.mjs
 
       - name: Create release tarball
         run: |
