@@ -24,8 +24,12 @@ export interface UsePhotosResult {
 const REFRESH_MARGIN = 30 * 1000;
 const MIN_REFRESH_DELAY = 30 * 1000;
 const MAX_REFRESH_DELAY = 10 * 60 * 1000;
-// Retry failed fetches after 60 seconds
+// Retry failed fetches after 60 seconds. Until the first list has arrived (e.g.
+// right after boot) the first few retries come after 10 s, so the slideshow isn't
+// left empty for minutes; the cap keeps a permanent failure from polling every 10 s
 const ERROR_RETRY_DELAY = 60 * 1000;
+const STARTUP_ERROR_RETRY_DELAY = 10 * 1000;
+const STARTUP_FAST_RETRIES = 6;
 // A list's URLs are trusted until 60 s before the earliest URL expiry
 const URL_EXPIRY_MARGIN = 60 * 1000;
 // Trust period when the backend doesn't say when its URLs expire
@@ -40,6 +44,8 @@ const MAX_CANDIDATES = 3;
 const MAX_FAILURES_PER_LIST = 2 * MAX_CANDIDATES;
 
 let cachedPhotos: PhotosData | null = null;
+// Consecutive failed fetches before the first list arrived
+let startupFailures = 0;
 // performance.now() of the last forced refetch (monotonic: the Pi has no RTC)
 let lastBrokenReportAt = -Infinity;
 
@@ -297,6 +303,7 @@ export function usePhotos(): UsePhotosResult {
         const data = await fetchPhotos();
         if (generation !== fetchGenerationRef.current) return; // superseded
         cachedPhotos = data;
+        startupFailures = 0;
         if (!mountedRef.current) return;
 
         applyPhotos(data);
@@ -311,7 +318,9 @@ export function usePhotos(): UsePhotosResult {
         if (!mountedRef.current) return;
         // Keep showing the photos already loaded; only the list is stale
         setError(err instanceof Error ? err.message : 'Kunne ikke hente bilder');
-        schedule(ERROR_RETRY_DELAY);
+        if (cachedPhotos === null) startupFailures++;
+        const fast = cachedPhotos === null && startupFailures <= STARTUP_FAST_RETRIES;
+        schedule(fast ? STARTUP_ERROR_RETRY_DELAY : ERROR_RETRY_DELAY);
       } finally {
         if (generation === fetchGenerationRef.current) {
           inFlightRef.current = false;

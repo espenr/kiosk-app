@@ -7,6 +7,7 @@
  */
 
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -152,9 +153,22 @@ async function handlePhotos(res: ServerResponse): Promise<void> {
 }
 
 const REFRESH_RETRY_MS = 60 * 1000;
+// Until the first successful fetch (e.g. right after boot, before DNS and Wi-Fi
+// have settled), retry sooner: 5, 10, 20, 30 s, then every REFRESH_RETRY_MS
+const STARTUP_RETRY_MS = [5 * 1000, 10 * 1000, 20 * 1000, 30 * 1000];
 
 let photoRefresh: { albumUrl: string; promise: Promise<Photo[]> } | null = null;
 let refreshTimer: NodeJS.Timeout | null = null;
+let hasFetchedPhotos = false;
+let startupFailures = 0;
+
+/** Delay before retrying a failed fetch: backs off until the first success, then 60 s */
+function nextRetryDelay(): number {
+  if (hasFetchedPhotos) return REFRESH_RETRY_MS;
+  const delay = STARTUP_RETRY_MS[startupFailures] ?? REFRESH_RETRY_MS;
+  startupFailures = Math.min(startupFailures + 1, STARTUP_RETRY_MS.length);
+  return delay;
+}
 
 /**
  * (Re)arm the single photo refresh timer. The callback re-reads the album URL,
@@ -182,9 +196,10 @@ function scheduleRefresh(delayMs: number): void {
  * Fetch photos from iCloud and update the cache. Concurrent callers for the
  * same album share one in-flight fetch; a caller for another album waits for
  * it to settle and then starts its own. Every refresh, whoever started it,
- * schedules the next one: before the URLs expire on success, or a retry in
- * 60 s on failure. URLs that are already (nearly) expired when the fetch
- * finishes count as a failure and are never cached or returned.
+ * schedules the next one: before the URLs expire on success, or a retry on
+ * failure (5/10/20/30 s until the first success, then 60 s). URLs that are
+ * already (nearly) expired when the fetch finishes count as a failure and are
+ * never cached or returned.
  */
 function refreshPhotos(albumUrl: string): Promise<Photo[]> {
   if (photoRefresh && photoRefresh.albumUrl !== albumUrl) {
@@ -201,6 +216,7 @@ function refreshPhotos(albumUrl: string): Promise<Photo[]> {
           throw new Error(`iCloud URLs already expired or about to (${toIso(urlsExpireAt)})`);
         }
         setCachedPhotos(photos, urlsExpireAt, albumUrl);
+        hasFetchedPhotos = true;
         const { refreshAt } = getCacheInfo();
         scheduleRefresh((refreshAt ?? Date.now() + REFRESH_RETRY_MS) - Date.now());
         console.log(
@@ -209,7 +225,9 @@ function refreshPhotos(albumUrl: string): Promise<Photo[]> {
         return photos;
       })
       .catch((err: unknown) => {
-        scheduleRefresh(REFRESH_RETRY_MS);
+        const retryMs = nextRetryDelay();
+        scheduleRefresh(retryMs);
+        console.warn(`Photo fetch failed; retrying in ${retryMs / 1000} s`);
         throw err;
       })
       .finally(() => {
@@ -395,6 +413,13 @@ function checkEncryptionConsistency(): void {
 
 // Load environment and start server
 loadEnv();
+
+// Node tries a host's addresses in turn (IPv6 and IPv4 interleaved, autoSelectFamily)
+// and gives each attempt only 250 ms by default. Right after boot the Pi has no
+// IPv6 route, and its first IPv4 connect after Wi-Fi comes up probably takes
+// longer than that: every attempt timed out (ETIMEDOUT) although the network was
+// up. Global fetch uses this default (verified on Node 20.19.2).
+setDefaultAutoSelectFamilyAttemptTimeout(2500);
 
 const server = createServer((req, res) => {
   handleRequest(req, res).catch((err) => {

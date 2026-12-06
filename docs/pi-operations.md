@@ -49,9 +49,9 @@ curl -s localhost:3001/api/health
 ## Symptoms
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Photo section shows "Invalid response type: text/html" | Backend was down while nginx answered with a 502/504 page | `systemctl status kiosk-photos`; the frontend retries every 60 s; Ctrl+F5 if impatient |
+| Photo section shows "Invalid response type: text/html" | Backend was down while nginx answered with a 502/504 page | `systemctl status kiosk-photos`; the frontend retries after 10 s for the first 6 tries until the first success, then every 60 s; Ctrl+F5 if impatient |
 | Photos empty | No album URL, or iCloud failing for more than 90 min | Check `photos.sharedAlbumUrl` in admin, or `.env`; `journalctl -u kiosk-photos` |
-| "Kunne ikke hente kalenderdata", `invalid_grant … iat/exp` in the log | System clock was wrong at boot (no RTC) | `timedatectl`; `kiosk.service` waits up to 90 s for NTP, and the calendar retries every 60 s |
+| "Kunne ikke hente kalenderdata", `invalid_grant … iat/exp` in the log | System clock was wrong at boot (no RTC) | `timedatectl`; `kiosk.service` waits up to 90 s for NTP, and the calendar retries after 10 s for the first 6 tries until the first success, then every 60 s |
 | One person's events missing | That calendar is not shared with the service account's `client_email` | In Google Calendar → Settings and sharing → share with the `client_email` from the key, "See all event details" |
 | Chromium restarts in a loop (exit code 21) | Stale `SingletonLock` from another hostname | `kiosk.service` deletes it before start; if it still happens, `rm ~/.config/chromium/Singleton*` |
 | TV doesn't react to on/off | CEC | Check the TV's CEC setting (Philips: EasyLink), `echo scan \| cec-client -s -d 1`, replug HDMI with both devices powered |

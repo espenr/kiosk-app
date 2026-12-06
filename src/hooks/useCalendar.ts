@@ -14,11 +14,17 @@ interface UseCalendarResult {
 const CACHE_DURATION = 15 * 60 * 1000;
 // Refresh calendar every 15 minutes
 const REFRESH_INTERVAL = 15 * 60 * 1000;
-// Retry after a failed fetch
+// Retry after a failed fetch. While no fetch has succeeded yet (e.g. right after
+// boot) the first few retries come after 10 s; the cap keeps a permanent failure
+// (e.g. a bad key) from polling every 10 s
 const ERROR_RETRY_INTERVAL = 60 * 1000;
+const STARTUP_ERROR_RETRY_INTERVAL = 10 * 1000;
+const STARTUP_FAST_RETRIES = 6;
 
 let cachedEvents: CalendarEvent[] = [];
 let cacheTimestamp = 0;
+// Consecutive failed fetches while there is no successful fetch (cacheTimestamp === 0)
+let startupFailures = 0;
 
 /**
  * Invalidate calendar cache to force immediate refetch
@@ -27,6 +33,7 @@ let cacheTimestamp = 0;
 export function invalidateCalendarCache(): void {
   cachedEvents = [];
   cacheTimestamp = 0;
+  startupFailures = 0;
 }
 
 /**
@@ -74,10 +81,12 @@ export function useCalendar(): UseCalendarResult {
         const data = await fetchCalendarEvents();
         cachedEvents = data.events;
         cacheTimestamp = Date.now();
+        startupFailures = 0;
         setEvents(data.events);
         setError(null);
       } catch (err) {
         console.error('Calendar fetch error:', err);
+        if (cacheTimestamp === 0) startupFailures++;
         setError(err instanceof Error ? err.message : 'Kunne ikke hente kalenderdata');
         // Keep showing old data if available
         if (cachedEvents.length > 0) {
@@ -111,9 +120,11 @@ export function useCalendar(): UseCalendarResult {
   useEffect(() => {
     if (!isConfigured || !error) return;
 
+    const fast = cacheTimestamp === 0 && startupFailures <= STARTUP_FAST_RETRIES;
+    const delay = fast ? STARTUP_ERROR_RETRY_INTERVAL : ERROR_RETRY_INTERVAL;
     const timeout = setTimeout(() => {
       fetchData(true);
-    }, ERROR_RETRY_INTERVAL);
+    }, delay);
 
     return () => clearTimeout(timeout);
   }, [error, fetchData, isConfigured]);
