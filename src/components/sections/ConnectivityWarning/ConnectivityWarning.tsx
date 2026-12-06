@@ -1,54 +1,44 @@
 import { useConnectivity } from '@/hooks/useConnectivity';
+import { Wifi, WifiOff } from '@/components/icons';
 
 function formatDuration(seconds: number): string {
   if (seconds < 60) {
-    return `${seconds}s`;
+    return `${seconds} s`;
   }
   const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes}m ${remainingSeconds}s`;
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  return `${Math.floor(minutes / 60)} t ${minutes % 60} min`;
 }
 
-function Spinner() {
-  return (
-    <div className="animate-spin h-12 w-12 border-4 border-white border-t-transparent rounded-full" />
-  );
-}
-
+/**
+ * Small, calm pill shown under the date (over the photo) while offline.
+ * Rendered by Header so it stays outside the dashboard's flex layout.
+ */
 export function ConnectivityWarning() {
   const { status, downtimeDuration } = useConnectivity();
 
-  // Don't render anything if online
   if (status === 'online') {
     return null;
   }
 
   const isReconnecting = status === 'reconnecting';
-  const bgColor = isReconnecting ? 'bg-yellow-600' : 'bg-red-600';
-  const borderColor = isReconnecting ? 'border-yellow-700' : 'border-red-700';
-  const animation = isReconnecting ? '' : 'animate-pulse';
 
   return (
     <div
-      className={`${bgColor} ${borderColor} border-b flex items-center justify-center h-20 flex-shrink-0 ${animation}`}
+      className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/50 backdrop-blur-sm text-white text-2xl font-semibold animate-photo-fade-in"
+      style={{ textShadow: '1px 1px 2px rgba(0,0,0,0.8)' }}
     >
-      <div className="flex items-center gap-4">
-        {isReconnecting ? (
-          <Spinner />
-        ) : (
-          <span className="text-5xl">⚠️</span>
-        )}
-        <div className="flex flex-col">
-          <span className="text-4xl font-bold text-white">
-            {isReconnecting ? 'Reconnecting...' : 'Internet Connection Lost'}
-          </span>
-          {!isReconnecting && downtimeDuration > 0 && (
-            <span className="text-2xl text-white opacity-90">
-              Downtime: {formatDuration(downtimeDuration)}
-            </span>
-          )}
-        </div>
-      </div>
+      {isReconnecting ? (
+        <Wifi size={28} className="text-green-400" />
+      ) : (
+        <WifiOff size={28} className="text-amber-400" />
+      )}
+      <span>
+        {isReconnecting ? 'Tilkoblet igjen' : 'Ingen internett'}
+        {!isReconnecting && downtimeDuration > 0 && ` · ${formatDuration(downtimeDuration)}`}
+      </span>
     </div>
   );
 }

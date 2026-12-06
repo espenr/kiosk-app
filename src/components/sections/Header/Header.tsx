@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useWeather } from '../../../hooks/useWeather';
 import { getWeatherSymbol, getWindDirection } from '../../../services/weather';
 import { WeatherIcon, WindArrow, AlertTriangle } from '../../icons';
+import { ConnectivityWarning } from '../ConnectivityWarning';
 
 /**
  * Header section with clock, date, and weather
@@ -42,16 +43,23 @@ export function Header() {
         <span className="font-bold tabular-nums text-gray-400 ml-1" style={{ fontSize: '2.8rem' }}>:{formattedSeconds}</span>
       </div>
 
-      {/* Date - Positioned over photo section with shadow for readability */}
+      {/* Date + offline pill - Positioned over photo section */}
       <div
-        className="absolute left-3 font-bold text-white z-30"
-        style={{
-          fontSize: '3.5rem',
-          top: 'calc(8vh + 0.5rem)',
-          textShadow: '3px 3px 6px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.7)'
-        }}
+        className="absolute left-3 z-30 flex flex-col items-start gap-2"
+        style={{ top: 'calc(8vh + 0.5rem)' }}
       >
-        {displayDate}
+        {/* Date with shadow for readability */}
+        <div
+          className="font-bold text-white"
+          style={{
+            fontSize: '3.5rem',
+            textShadow: '3px 3px 6px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.7)'
+          }}
+        >
+          {displayDate}
+        </div>
+        {/* Only rendered while offline or just reconnected */}
+        <ConnectivityWarning />
       </div>
 
       {/* Hourly forecast - Positioned over photo section on the right side */}

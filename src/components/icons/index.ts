@@ -16,4 +16,6 @@ export {
   Moon,
   Circle,
   AlertTriangle,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
