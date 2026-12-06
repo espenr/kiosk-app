@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the network watchdog every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=60s
+AccuracySec=10s
+# No Requires=: it would start the service as soon as the timer starts
+
+[Install]
+WantedBy=timers.target

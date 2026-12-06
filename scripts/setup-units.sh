@@ -2,12 +2,19 @@
 #
 # Install the kiosk's systemd units on the Pi. Run once on a fresh Pi (it
 # enables the units and checks lingering), and again after changing a system
-# unit (tv-on/tv-off). The user units are also kept in step by auto-update.sh
-# (sync_user_units) on every deploy, so a user-unit change needs no re-run.
-# Safe to re-run: unchanged files are left alone.
+# unit (tv-on/tv-off/net-watchdog) or a file in scripts/system/. The user units
+# are also kept in step by auto-update.sh (sync_user_units) on every deploy, so
+# a user-unit change needs no re-run.
+# Safe to re-run: unchanged files and settings are left alone.
 #
-#   System units (sudo):  tv-on/tv-off .service + .timer -> /etc/systemd/system,
-#                         daemon-reload, enable --now the two timers
+#   System units (sudo):  tv-on/tv-off/net-watchdog .service + .timer
+#                         -> /etc/systemd/system, daemon-reload,
+#                         enable --now the three timers
+#   System config (sudo): journald: Storage=persistent (raspi-config) and
+#                         90-kiosk-journal-size.conf -> /etc/systemd/journald.conf.d,
+#                         restart journald + flush if either changed;
+#                         NetworkManager: autoconnect-retries 0 (retry forever)
+#                         on every Wi-Fi connection
 #   User units:           kiosk, tv-boot-on, unclutter -> ~/.config/systemd/user,
 #                         systemctl --user daemon-reload, enable (not started)
 #
@@ -18,11 +25,14 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UNIT_SRC="$SCRIPT_DIR/systemd"
+CONFIG_SRC="$SCRIPT_DIR/system"
+JOURNALD_DIR="/etc/systemd/journald.conf.d"
+JOURNALD_CONF="90-kiosk-journal-size.conf"
 SYSTEM_DIR="/etc/systemd/system"
 USER_DIR="$HOME/.config/systemd/user"
 
-SYSTEM_UNITS=(tv-on.service tv-off.service tv-on.timer tv-off.timer)
-SYSTEM_ENABLE=(tv-on.timer tv-off.timer)   # only the timers; the services are oneshots they trigger
+SYSTEM_UNITS=(tv-on.service tv-off.service tv-on.timer tv-off.timer net-watchdog.service net-watchdog.timer)
+SYSTEM_ENABLE=(tv-on.timer tv-off.timer net-watchdog.timer)   # only the timers; the services are oneshots they trigger
 USER_UNITS=(kiosk.service tv-boot-on.service unclutter.service)
 
 if [[ $EUID -eq 0 ]]; then
@@ -40,6 +50,10 @@ for unit in "${SYSTEM_UNITS[@]}" "${USER_UNITS[@]}"; do
         exit 1
     fi
 done
+if [[ ! -f "$CONFIG_SRC/$JOURNALD_CONF" ]]; then
+    echo "ERROR: $CONFIG_SRC/$JOURNALD_CONF not found"
+    exit 1
+fi
 
 # A timer with Requires=<its service> starts that service as soon as the timer
 # starts, so "enable --now" would fire tv-off right away (fixed in 007ced23).
@@ -84,6 +98,62 @@ sudo systemctl enable --now "${SYSTEM_ENABLE[@]}"
 echo "  ran        systemctl enable --now ${SYSTEM_ENABLE[*]}"
 
 echo ""
+echo "=== System config (via sudo) ==="
+# Persistent journal, so the logs of an outage survive the reboot that ends it.
+# raspi-config writes $JOURNALD_DIR/80-raspi-config-journal-storage.conf, which
+# overrides Raspberry Pi OS's volatile default. Our file only caps the size.
+journald_changed=0
+sudo mkdir -p "$JOURNALD_DIR"
+if copy_unit "$CONFIG_SRC/$JOURNALD_CONF" "$JOURNALD_DIR" sudo; then
+    journald_changed=1
+fi
+# The last Storage= in the merged config is the one in effect
+storage="$(systemd-analyze cat-config systemd/journald.conf 2>/dev/null \
+    | sed -n 's/^[[:space:]]*Storage=[[:space:]]*\([^[:space:]]*\).*/\1/p' | tail -n 1 || true)"
+if [[ "$storage" == persistent ]]; then
+    echo "  unchanged  journald Storage=persistent"
+elif command -v raspi-config >/dev/null 2>&1; then
+    sudo raspi-config nonint do_journald_storage 3
+    echo "  ran        raspi-config nonint do_journald_storage 3 (Storage was ${storage:-unset})"
+    journald_changed=1
+else
+    echo "  WARNING    raspi-config not found; journald Storage=${storage:-unset}, logs are lost at reboot"
+fi
+if [[ $journald_changed -eq 1 ]]; then
+    sudo systemctl restart systemd-journald
+    sudo journalctl --flush
+    echo "  ran        systemctl restart systemd-journald, journalctl --flush"
+fi
+
+# NetworkManager pauses autoconnect after autoconnect-retries failures
+# (-1 = the global default: 4 tries, then 5 min blocked). 0 = retry forever. net-watchdog.sh is the main fix; this
+# is belt and braces. NM writes the change back to /etc/netplan/90-NM-<uuid>.yaml.
+if command -v nmcli >/dev/null 2>&1; then
+    # Failures here only warn: the user units below must still be installed.
+    wifi_found=0
+    while IFS=: read -r uuid type; do
+        [[ "$type" == 802-11-wireless ]] || continue
+        wifi_found=1
+        name="$(nmcli -g connection.id connection show "$uuid" 2>/dev/null || true)"
+        name="${name:-$uuid}"
+        if ! retries="$(nmcli -g connection.autoconnect-retries connection show "$uuid" 2>/dev/null)"; then
+            echo "  WARNING    $name: could not read autoconnect-retries; left alone"
+        elif [[ "$retries" == 0 ]]; then
+            echo "  unchanged  $name: autoconnect-retries 0"
+        elif sudo nmcli connection modify "$uuid" connection.autoconnect-retries 0; then
+            echo "  set        $name: autoconnect-retries $retries -> 0"
+        else
+            echo "  WARNING    $name: could not set autoconnect-retries 0"
+        fi
+    done < <(nmcli -t -f UUID,TYPE connection show 2>/dev/null || echo "  WARNING    nmcli connection show failed" >&2)
+    if [[ $wifi_found -eq 0 ]]; then
+        echo "  skipped    autoconnect-retries (no Wi-Fi connection)"
+    fi
+else
+    echo "  WARNING    nmcli not found; autoconnect-retries not set"
+fi
+
+echo ""
 echo "=== User units ($USER_DIR) ==="
 mkdir -p "$USER_DIR"
 changed=0
@@ -111,4 +181,7 @@ fi
 echo ""
 echo "=== Status ==="
 systemctl list-timers --no-pager "${SYSTEM_ENABLE[@]}" || true
+echo ""
+echo "Boots in the journal (more than one once it is persistent):"
+sudo journalctl --list-boots --no-pager 2>/dev/null | tail -n 3 || true
 systemctl --user is-enabled "${USER_UNITS[@]}" 2>/dev/null | paste -d' ' <(printf '%s\n' "${USER_UNITS[@]}") - || true

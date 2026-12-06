@@ -1,0 +1,16 @@
+[Unit]
+Description=Network watchdog: reconnect Wi-Fi, then reboot, while the gateway is unreachable
+Documentation=file:/var/www/kiosk/scripts/net-watchdog.sh
+
+[Service]
+Type=oneshot
+# Runs as root: restarts NetworkManager, rebinds the SDIO host, reboots
+ExecStart=/var/www/kiosk/scripts/net-watchdog.sh
+# Well above the script's own worst case (~92 s, see the budget in the script).
+# A run killed here leaves a marker the next run notices.
+TimeoutStartSec=150
+# A helper stuck in D state cannot be killed; don't let it hold the unit in
+# "stopping" for the default 90 s x 2 and delay the next run.
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
