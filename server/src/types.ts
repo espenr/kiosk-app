@@ -130,10 +130,11 @@ export interface KioskConfig {
     calendars: CalendarSource[];
   };
   transport?: {
+    // Missing = frontend default filter, null = explicitly turned off
     destinationFilter?: {
       mode: 'whitelist' | 'blacklist';
       destinations: string[];
-    };
+    } | null;
   };
   lastModified?: number; // Unix timestamp (ms) for conflict detection
 }
@@ -194,10 +195,11 @@ export interface PublicConfig {
     configured: boolean; // Whether service account is configured
   };
   transport?: {
+    // Missing = frontend default filter, null = explicitly turned off
     destinationFilter?: {
       mode: 'whitelist' | 'blacklist';
       destinations: string[];
-    };
+    } | null;
   };
   lastModified?: number; // Unix timestamp (ms) for SSE update detection
 }

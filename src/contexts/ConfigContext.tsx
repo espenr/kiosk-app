@@ -3,84 +3,11 @@ import { STORAGE_KEYS, loadFromStorage, saveToStorage } from '../utils/storage';
 import { getConfig, getPublicConfig, autoSaveConfig } from '../services/auth';
 import { invalidateCalendarCache } from '../hooks/useCalendar';
 import { useConfigUpdates } from '../hooks/useConfigUpdates';
+import { defaultConfig, mergeWithDefaults, mergeServerConfig } from '../utils/configMerge';
+import type { KioskConfig } from '../utils/configMerge';
 
-// Kiosk configuration for API integrations and settings
-export interface KioskConfig {
-  location: {
-    latitude: number;
-    longitude: number;
-    stopPlaceIds: string[]; // Entur stop IDs (NSR:StopPlace:xxxxx)
-    stopPlaceName?: string; // Cached stop name for display
-  };
-  apiKeys: {
-    tibber: string;
-  };
-  electricity: {
-    gridFee: {
-      day: number;   // Day rate (06:00-22:00) in kr/kWh
-      night: number; // Night rate (22:00-06:00) in kr/kWh
-    };
-  };
-  photos: {
-    sharedAlbumUrl: string;
-    interval: number; // seconds between slides
-  };
-  calendar: {
-    serviceAccountKey?: string; // base64-encoded JSON key (only in authenticated config)
-    calendars: CalendarSource[];
-    configured?: boolean; // Whether service account is configured (from public config)
-  };
-  transport?: {
-    destinationFilter?: {
-      mode: 'whitelist' | 'blacklist';
-      destinations: string[]; // Destination names to filter (case-insensitive substring match)
-    };
-  };
-  lastModified?: number; // Unix timestamp (ms) for conflict detection
-}
-
-// Individual calendar source (one per family member)
-export interface CalendarSource {
-  id: string;           // Google Calendar ID (email or group ID)
-  name: string;         // Display name (e.g., "Pappa", "Mamma", "Emma", "Noah")
-  color: string;        // Hex color (e.g., "#4285f4")
-  icon?: string;        // Optional emoji icon (e.g., "👨", "👩", "👧", "👦")
-}
-
-// Default configuration (Trondheim area - Planetringen)
-const defaultConfig: KioskConfig = {
-  location: {
-    latitude: 63.4325,
-    longitude: 10.6379,
-    stopPlaceIds: [
-      'NSR:StopPlace:41589', // Planetringen
-    ],
-  },
-  apiKeys: {
-    tibber: '',
-  },
-  electricity: {
-    gridFee: {
-      day: 0.3604,   // Tensio Malvik day rate (06:00-22:00)
-      night: 0.2292, // Tensio Malvik night rate (22:00-06:00)
-    },
-  },
-  photos: {
-    sharedAlbumUrl: '',
-    interval: 30,
-  },
-  calendar: {
-    serviceAccountKey: undefined,
-    calendars: [],
-    configured: false,
-  },
-  transport: {
-    destinationFilter: {
-      mode: 'whitelist',
-      destinations: ['Strindheim'], // Only show buses heading towards city center
-    },
-  },
-};
+// Types live in utils/configMerge.ts (pure module); re-exported for existing import sites
+export type { KioskConfig, CalendarSource } from '../utils/configMerge';
 
 interface ConfigContextType {
   config: KioskConfig;
@@ -112,63 +39,6 @@ const ConfigContext = createContext<ConfigContextType>({
   syncWithServer: async () => {},
   setIsDirty: () => {},
 });
-
-// Remove undefined values from an object (shallow)
-function removeUndefined<T extends object>(obj: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(obj).filter(([, v]) => v !== undefined)
-  ) as Partial<T>;
-}
-
-// Deep merge stored config with defaults to ensure all nested properties exist
-// Filters out undefined values so they don't overwrite defaults
-function mergeWithDefaults(stored: Partial<KioskConfig>): KioskConfig {
-  const merged = {
-    location: {
-      ...defaultConfig.location,
-      ...(stored.location ? removeUndefined(stored.location) : {}),
-    },
-    apiKeys: {
-      ...defaultConfig.apiKeys,
-      ...(stored.apiKeys ? removeUndefined(stored.apiKeys) : {}),
-    },
-    electricity: {
-      ...defaultConfig.electricity,
-      ...(stored.electricity ? removeUndefined(stored.electricity) : {}),
-    },
-    photos: {
-      ...defaultConfig.photos,
-      ...(stored.photos ? removeUndefined(stored.photos) : {}),
-    },
-    calendar: {
-      ...defaultConfig.calendar,
-      ...(stored.calendar ? removeUndefined(stored.calendar) : {}),
-      // calendars array is already included in the spread above - no override needed
-    },
-    transport: {
-      ...defaultConfig.transport,
-      ...(stored.transport ? removeUndefined(stored.transport) : {}),
-    },
-  };
-
-  // Migration: If old config has multiple stops, use first one
-  if (merged.location.stopPlaceIds.length > 1) {
-    console.log('[ConfigContext] Migrating to single stop from', merged.location.stopPlaceIds.length, 'stops');
-    merged.location.stopPlaceIds = [merged.location.stopPlaceIds[0]];
-  }
-
-  // Migration: Convert old single gridFee to day/night structure
-  const oldGridFee = (stored.electricity as { gridFee?: unknown } | undefined)?.gridFee;
-  if (typeof oldGridFee === 'number') {
-    console.log('[ConfigContext] Migrating single gridFee', oldGridFee, 'to day/night structure');
-    merged.electricity.gridFee = {
-      day: oldGridFee,
-      night: oldGridFee * 0.636, // Estimate night rate as ~63.6% of day rate (based on Tensio rates)
-    };
-  }
-
-  return merged;
-}
 
 export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<KioskConfig>(() => {
@@ -237,14 +107,8 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       const publicConfig = await getPublicConfig();
       const stored = loadFromStorage<Partial<KioskConfig>>(STORAGE_KEYS.CONFIG, {});
 
-      // Ensure server calendar data overrides localStorage
-      const mergeInput = {
-        ...stored,
-        ...publicConfig,
-        calendar: publicConfig.calendar || stored.calendar || defaultConfig.calendar,
-      };
-
-      const merged = mergeWithDefaults(mergeInput);
+      // Server calendar and transport override localStorage
+      const merged = mergeServerConfig(stored, publicConfig);
 
       // Mark this as a server update to prevent auto-save loop
       // Flag will be reset by auto-save useEffect when it sees this update
@@ -323,16 +187,10 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
         // Merge public config with localStorage for missing fields
         const stored = loadFromStorage<Partial<KioskConfig>>(STORAGE_KEYS.CONFIG, {});
 
-        // CRITICAL: Ensure server calendar data overrides localStorage
+        // CRITICAL: Server calendar and transport override localStorage
         // This fixes the bug where calendar colors would revert after page reload
-        const mergeInput = {
-          ...stored,
-          ...publicConfig,
-          // Explicitly preserve server calendar to prevent localStorage from overriding
-          calendar: publicConfig.calendar || stored.calendar || defaultConfig.calendar,
-        };
-
-        const merged = mergeWithDefaults(mergeInput);
+        // and a stale bus filter in localStorage beat the default
+        const merged = mergeServerConfig(stored, publicConfig);
 
         // Compare timestamps for migration from localStorage → server
         const storedTimestamp = stored.lastModified || 0;
@@ -392,14 +250,8 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
           console.log('[ConfigContext] Config updated on server, reloading');
           const stored = loadFromStorage<Partial<KioskConfig>>(STORAGE_KEYS.CONFIG, {});
 
-          // Ensure server calendar data overrides localStorage (same as initial load)
-          const mergeInput = {
-            ...stored,
-            ...publicConfig,
-            calendar: publicConfig.calendar || stored.calendar || defaultConfig.calendar,
-          };
-
-          const merged = mergeWithDefaults(mergeInput);
+          // Server calendar and transport override localStorage (same as initial load)
+          const merged = mergeServerConfig(stored, publicConfig);
 
           // Mark this as a server update to prevent auto-save loop
           // Flag will be reset by auto-save useEffect when it sees this update

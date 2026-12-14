@@ -11,6 +11,7 @@ import { saveToStorage, STORAGE_KEYS } from '../../../utils/storage';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { StopPlaceSearch } from '../components/StopPlaceSearch';
+import { DEFAULT_DESTINATION_FILTER, effectiveDestinationFilter } from '../../../utils/destinationFilter';
 import type { KioskConfig } from '../../../contexts/ConfigContext';
 import type { StopPlaceSuggestion } from '../../../services/entur';
 import versionInfo from '../../../version.json';
@@ -219,6 +220,9 @@ export function SettingsPage() {
     );
   }
 
+  // What the dashboard actually applies: missing → default, null → off
+  const destinationFilter = effectiveDestinationFilter(config.transport?.destinationFilter);
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -323,15 +327,16 @@ export function SettingsPage() {
                 <label className="flex items-center">
                   <input
                     type="checkbox"
-                    checked={!!config.transport?.destinationFilter}
+                    checked={!!destinationFilter}
                     onChange={(e) => {
                       if (e.currentTarget.checked) {
                         updateField('transport', 'destinationFilter', {
-                          mode: 'whitelist',
-                          destinations: [],
+                          ...DEFAULT_DESTINATION_FILTER,
+                          destinations: [...DEFAULT_DESTINATION_FILTER.destinations],
                         });
                       } else {
-                        updateField('transport', 'destinationFilter', undefined);
+                        // null = explicitly off (undefined would drop out of the JSON and bring back the default)
+                        updateField('transport', 'destinationFilter', null);
                       }
                     }}
                     className="h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
@@ -340,7 +345,7 @@ export function SettingsPage() {
                 </label>
               </div>
 
-              {config.transport?.destinationFilter && (
+              {destinationFilter && (
                 <div className="space-y-4 pl-6">
                   {/* Filter Mode */}
                   <div>
@@ -349,14 +354,12 @@ export function SettingsPage() {
                       <label className="flex items-center">
                         <input
                           type="radio"
-                          checked={config.transport.destinationFilter.mode === 'whitelist'}
+                          checked={destinationFilter.mode === 'whitelist'}
                           onChange={() => {
-                            if (config.transport?.destinationFilter) {
-                              updateField('transport', 'destinationFilter', {
-                                ...config.transport.destinationFilter,
-                                mode: 'whitelist',
-                              });
-                            }
+                            updateField('transport', 'destinationFilter', {
+                              ...destinationFilter,
+                              mode: 'whitelist',
+                            });
                           }}
                           className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
                         />
@@ -367,14 +370,12 @@ export function SettingsPage() {
                       <label className="flex items-center">
                         <input
                           type="radio"
-                          checked={config.transport.destinationFilter.mode === 'blacklist'}
+                          checked={destinationFilter.mode === 'blacklist'}
                           onChange={() => {
-                            if (config.transport?.destinationFilter) {
-                              updateField('transport', 'destinationFilter', {
-                                ...config.transport.destinationFilter,
-                                mode: 'blacklist',
-                              });
-                            }
+                            updateField('transport', 'destinationFilter', {
+                              ...destinationFilter,
+                              mode: 'blacklist',
+                            });
                           }}
                           className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
                         />
@@ -390,22 +391,23 @@ export function SettingsPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Destinations (one per line)
                     </label>
+                    {/* Uncontrolled: parsing on every keystroke and writing the result back
+                        would strip a just-typed newline, so a second line could never start.
+                        It remounts (and re-reads the filter) whenever the section is toggled. */}
                     <textarea
-                      value={config.transport.destinationFilter.destinations.join('\n')}
+                      defaultValue={destinationFilter.destinations.join('\n')}
                       onChange={(e) => {
-                        if (config.transport?.destinationFilter) {
-                          const destinations = e.currentTarget.value
-                            .split('\n')
-                            .map(d => d.trim())
-                            .filter(d => d.length > 0);
-                          updateField('transport', 'destinationFilter', {
-                            ...config.transport.destinationFilter,
-                            destinations,
-                          });
-                        }
+                        const destinations = e.currentTarget.value
+                          .split('\n')
+                          .map(d => d.trim())
+                          .filter(d => d.length > 0);
+                        updateField('transport', 'destinationFilter', {
+                          ...destinationFilter,
+                          destinations,
+                        });
                       }}
                       rows={5}
-                      placeholder="Strindheim&#10;Sentrum&#10;Lerkendal"
+                      placeholder="Vikhammeråsen"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-sm"
                     />
                     <p className="text-xs text-gray-500 mt-1">
@@ -414,13 +416,13 @@ export function SettingsPage() {
                   </div>
 
                   {/* Current destinations count */}
-                  {config.transport.destinationFilter.destinations.length > 0 && (
+                  {destinationFilter.destinations.length > 0 && (
                     <div className="bg-blue-50 border border-blue-200 rounded p-3">
                       <p className="text-sm text-blue-800">
-                        {config.transport.destinationFilter.mode === 'whitelist' ? '✓' : '✗'}{' '}
-                        {config.transport.destinationFilter.mode === 'whitelist' ? 'Showing only' : 'Hiding'}{' '}
+                        {destinationFilter.mode === 'whitelist' ? '✓' : '✗'}{' '}
+                        {destinationFilter.mode === 'whitelist' ? 'Showing only' : 'Hiding'}{' '}
                         departures to:{' '}
-                        <strong>{config.transport.destinationFilter.destinations.join(', ')}</strong>
+                        <strong>{destinationFilter.destinations.join(', ')}</strong>
                       </p>
                     </div>
                   )}

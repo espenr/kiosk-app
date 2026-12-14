@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { fetchDeparturesFromMultipleStops, Departure } from '../services/entur';
+import { applyDestinationFilter, effectiveDestinationFilter } from '../utils/destinationFilter';
 
 interface UseTransportResult {
   departures: Departure[];
@@ -41,20 +42,14 @@ export function useTransport(): UseTransportResult {
     setError(null);
 
     try {
-      const data = await fetchDeparturesFromMultipleStops(stopPlaceIds, 10);
+      // 15, not 10: the Entur query now includes cancelled trips, and they take slots
+      const data = await fetchDeparturesFromMultipleStops(stopPlaceIds, 15);
 
-      // Apply destination filter if configured
-      let filteredData = data;
-      const filter = config.transport?.destinationFilter;
-      if (filter && filter.destinations.length > 0) {
-        filteredData = data.filter(departure => {
-          const matchesFilter = filter.destinations.some(dest =>
-            departure.destination.toLowerCase().includes(dest.toLowerCase())
-          );
-
-          return filter.mode === 'whitelist' ? matchesFilter : !matchesFilter;
-        });
-      }
+      // Missing filter → default, null → off (see utils/destinationFilter.ts)
+      const filteredData = applyDestinationFilter(
+        data,
+        effectiveDestinationFilter(config.transport?.destinationFilter)
+      );
 
       setDepartures(filteredData);
       setLastUpdated(new Date());

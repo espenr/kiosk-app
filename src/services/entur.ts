@@ -18,8 +18,7 @@ export interface Departure {
   expectedTime: Date;
   isRealtime: boolean;
   quayName?: string;
-  cancelled?: boolean;
-  cancellationReason?: string;
+  cancelled: boolean;
 }
 
 export interface StopPlaceSuggestion {
@@ -35,14 +34,11 @@ export interface StopPlaceSuggestion {
   categories: string[];
 }
 
-interface EnturNotice {
-  text: string;
-}
-
 interface EnturEstimatedCall {
   expectedDepartureTime: string;
   aimedDepartureTime: string;
   realtime: boolean;
+  cancellation: boolean;
   destinationDisplay: {
     frontText: string;
   };
@@ -52,36 +48,42 @@ interface EnturEstimatedCall {
       name: string;
       transportMode: string;
     };
-    notices?: EnturNotice[];
   };
   quay: {
     name: string;
   };
-  notices?: EnturNotice[];
 }
 
 interface EnturStopPlaceResponse {
-  data: {
+  data?: {
     stopPlace: {
       id: string;
       name: string;
       estimatedCalls: EnturEstimatedCall[];
-    };
-  };
+    } | null;
+  } | null;
+  errors?: { message: string }[];
 }
 
 /**
- * GraphQL query for stop departures
+ * GraphQL query for stop departures.
+ *
+ * Cancelled trips are included (includeCancelledTrips) and flagged by Entur's
+ * `cancellation` field, which covers planned and real-time cancellations as
+ * well as a cancelled stop on an otherwise running trip. The Transport section
+ * hides cancelled departures and, when only cancelled future departures
+ * remain, shows how many were cancelled.
  */
 const DEPARTURES_QUERY = `
 query GetDepartures($stopPlaceId: String!, $numberOfDepartures: Int!) {
   stopPlace(id: $stopPlaceId) {
     id
     name
-    estimatedCalls(numberOfDepartures: $numberOfDepartures) {
+    estimatedCalls(numberOfDepartures: $numberOfDepartures, includeCancelledTrips: true) {
       expectedDepartureTime
       aimedDepartureTime
       realtime
+      cancellation
       destinationDisplay {
         frontText
       }
@@ -91,15 +93,9 @@ query GetDepartures($stopPlaceId: String!, $numberOfDepartures: Int!) {
           name
           transportMode
         }
-        notices {
-          text
-        }
       }
       quay {
         name
-      }
-      notices {
-        text
       }
     }
   }
@@ -134,37 +130,26 @@ export async function fetchDepartures(
 
   const result: EnturStopPlaceResponse = await response.json();
 
+  // A rejected query comes back as HTTP 200 with `errors` and no data; surface it
+  // instead of silently showing "Ingen avganger".
+  if (result.errors?.length && !result.data?.stopPlace) {
+    throw new Error(`Entur GraphQL error: ${result.errors.map((e) => e.message).join('; ')}`);
+  }
+
   if (!result.data?.stopPlace?.estimatedCalls) {
     return [];
   }
 
-  return result.data.stopPlace.estimatedCalls.map((call) => {
-    // Collect all notices (call-level and journey-level)
-    const allNotices = [
-      ...(call.notices || []),
-      ...(call.serviceJourney?.notices || []),
-    ];
-
-    // Detect cancellation keywords in Norwegian and English
-    const cancellationNotice = allNotices.find(n => {
-      const text = n.text?.toLowerCase() || '';
-      return text.includes('avlyst') ||
-             text.includes('innstilt') ||
-             text.includes('cancelled');
-    });
-
-    return {
-      line: call.serviceJourney.line.publicCode,
-      lineName: call.serviceJourney.line.name,
-      destination: call.destinationDisplay.frontText,
-      scheduledTime: new Date(call.aimedDepartureTime),
-      expectedTime: new Date(call.expectedDepartureTime),
-      isRealtime: call.realtime,
-      quayName: call.quay.name,
-      cancelled: !!cancellationNotice,
-      cancellationReason: cancellationNotice?.text,
-    };
-  });
+  return result.data.stopPlace.estimatedCalls.map((call) => ({
+    line: call.serviceJourney.line.publicCode,
+    lineName: call.serviceJourney.line.name,
+    destination: call.destinationDisplay.frontText,
+    scheduledTime: new Date(call.aimedDepartureTime),
+    expectedTime: new Date(call.expectedDepartureTime),
+    isRealtime: call.realtime,
+    quayName: call.quay.name,
+    cancelled: call.cancellation === true,
+  }));
 }
 
 /**

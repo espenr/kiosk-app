@@ -25,7 +25,7 @@ export function Transport() {
   const upcomingDepartures = futureDepartures.slice(1, 3); // Next 2 after the first
 
   // Check if all departures are cancelled
-  const cancelledCount = departures.filter(d => d.cancelled).length;
+  const cancelledCount = departures.filter(d => d.cancelled && d.expectedTime > currentTime).length;
 
   if (error && departures.length === 0) {
     return (
@@ -49,7 +49,7 @@ export function Transport() {
       return (
         <div className="box-border h-full w-full px-6 flex items-center">
           <span className="text-red-500" style={{ fontSize: '1.8rem' }}>
-            {cancelledCount} avlyste avganger
+            {cancelledCount === 1 ? '1 avlyst avgang' : `${cancelledCount} avlyste avganger`}
           </span>
         </div>
       );

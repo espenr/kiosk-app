@@ -26,10 +26,12 @@ The sections stack from top to bottom: Header 8%, Photo+Calendar 74%, Electricit
 | Calendar | `services/calendar.ts` | `useCalendar` | backend `/api/calendar/events` | 15 min; 60 s retry on error (10 s for the first 6 tries until the first success) |
 | Photos | `services/photos.ts` | `usePhotos` | backend `/api/photos` (no static fallback: iCloud URLs expire) | 30 s after the response's `expiresAt`, clamped to 30 s – 10 min; 60 s retry on error (10 s for the first 6 tries until the first list arrives); a broken image forces a refetch, at most once per 30 s |
 
+Transport destination filter (`utils/destinationFilter.ts`): the default is blacklist `Vikhammeråsen`, which applies when `transport.destinationFilter` is missing; `destinationFilter: null` means explicitly off. A blacklist on purpose: AtB renames the inbound destination on detours, and a whitelist then hid every bus to town. Cancellations come from Entur's `cancellation` field (`includeCancelledTrips: true`), so cancelled trips take slots among the 15 departures fetched.
+
 The hooks keep a module-level in-memory cache. Grid fee (nettleie) is not part of Tibber's `total`; it comes from config with separate day and night rates.
 
 ## Config and state
-- `ConfigContext` starts from localStorage (`kiosk-app:config`) plus defaults. On the dashboard it then loads `/api/config/public`. On admin routes it loads `/api/config`, which requires authentication.
+- `ConfigContext` starts from localStorage (`kiosk-app:config`) plus defaults. On the dashboard it then loads `/api/config/public`. On admin routes it loads `/api/config`, which requires authentication. Server config is merged over localStorage by `mergeServerConfig` (`utils/configMerge.ts`, which also holds `KioskConfig`, `defaultConfig` and `mergeWithDefaults`): `calendar` and `transport` come only from the server, and if the server has none the default applies, not localStorage. (Before the server answers, or if it is unreachable, the localStorage copy is used as is.)
 - Once config comes from the server, the dashboard follows SSE on `/api/config/updates` (`useConfigUpdates`, reconnects with backoff 1 s → 10 s and exposes `connected`). Polling `/api/config/public` every 10 s runs **only while SSE is not connected**; each time SSE (re)connects, one catch-up check runs. The admin UI auto-saves to `PATCH /api/config/auto`, debounced by 1 s.
 - `main.tsx` → `utils/versionBootstrap.ts`: if `/api/version` differs from the stored version, it clears localStorage before mounting.
 
