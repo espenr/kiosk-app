@@ -50,6 +50,12 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const [isDirty, setIsDirty] = useState(false); // Blocks auto-save during user editing
   const autoSaveTimeoutRef = useRef<number | null>(null);
   const isServerUpdateRef = useRef(false); // Prevents auto-save loop from server updates
+  // lastModified of the last public config applied on the dashboard. mergeWithDefaults
+  // drops lastModified, so without this every SSE event and poll looked like a change
+  // and reloaded the config (and refetched Entur) every 10 s. It is kept out of `config`
+  // on purpose: auto-save skips a config without lastModified, and only an authenticated
+  // config (with its secrets) may carry one.
+  const serverTimestampRef = useRef(0);
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
 
   // Track route changes for SSE enablement
@@ -87,11 +93,12 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
   // Handle SSE config update notifications
   const handleConfigUpdate = useCallback(async (serverTimestamp: number) => {
-    const currentTimestamp = config.lastModified || 0;
+    const currentTimestamp = serverTimestampRef.current;
 
-    // Only update if server timestamp is newer
-    if (serverTimestamp <= currentTimestamp) {
-      console.log('[ConfigContext] Ignoring stale SSE update', {
+    // Reload on any change. Not only on a newer timestamp: the Pi has no RTC, so a save
+    // made before NTP sync after a power cut can carry an older one
+    if (serverTimestamp === currentTimestamp) {
+      console.log('[ConfigContext] Ignoring SSE update (timestamp unchanged)', {
         current: currentTimestamp,
         server: serverTimestamp,
       });
@@ -105,6 +112,9 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
     try {
       const publicConfig = await getPublicConfig();
+      // A late event (e.g. after a reconnect catch-up already applied this config)
+      // must not reload and refetch for nothing
+      if ((publicConfig.lastModified || 0) === serverTimestampRef.current) return;
       const stored = loadFromStorage<Partial<KioskConfig>>(STORAGE_KEYS.CONFIG, {});
 
       // Server calendar and transport override localStorage
@@ -114,13 +124,14 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       // Flag will be reset by auto-save useEffect when it sees this update
       isServerUpdateRef.current = true;
       setConfig(merged);
+      serverTimestampRef.current = publicConfig.lastModified || 0;
 
       // Invalidate calendar cache to force re-fetch with new credentials
       invalidateCalendarCache();
     } catch (err) {
       console.error('[ConfigContext] Failed to reload config after SSE update:', err);
     }
-  }, [config.lastModified]);
+  }, []);
 
   // Enable SSE only on dashboard routes (not admin)
   const sseEnabled = !isAdminRoute && isServerBacked;
@@ -138,12 +149,6 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     onUpdate: handleConfigUpdate,
     enabled: sseEnabled,
   });
-
-  // Latest lastModified for the polling fallback, without restarting its timer on every change
-  const lastModifiedRef = useRef(config.lastModified || 0);
-  useEffect(() => {
-    lastModifiedRef.current = config.lastModified || 0;
-  }, [config.lastModified]);
 
   // Try to load from server on mount
   useEffect(() => {
@@ -207,6 +212,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
         // Mark this as a server update to prevent auto-save loop
         isServerUpdateRef.current = true;
         setConfig(merged);
+        serverTimestampRef.current = publicConfig.lastModified || 0;
         setIsServerBacked(true);
 
         // Reset flag after state update
@@ -237,16 +243,17 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       try {
         const publicConfig = await getPublicConfig();
         const serverTimestamp = (publicConfig as Partial<KioskConfig>).lastModified || 0;
-        const currentTimestamp = lastModifiedRef.current;
+        const currentTimestamp = serverTimestampRef.current;
+        const needsUpdate = serverTimestamp !== currentTimestamp;
 
         console.log('[ConfigContext] Polling for updates', {
           current: currentTimestamp,
           server: serverTimestamp,
-          needsUpdate: serverTimestamp > currentTimestamp,
+          needsUpdate,
         });
 
-        // If server config is newer, update
-        if (serverTimestamp > currentTimestamp) {
+        // If the server config changed (see the SSE handler for why not only "newer"), update
+        if (needsUpdate) {
           console.log('[ConfigContext] Config updated on server, reloading');
           const stored = loadFromStorage<Partial<KioskConfig>>(STORAGE_KEYS.CONFIG, {});
 
@@ -257,6 +264,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
           // Flag will be reset by auto-save useEffect when it sees this update
           isServerUpdateRef.current = true;
           setConfig(merged);
+          serverTimestampRef.current = serverTimestamp;
 
           // Invalidate calendar cache to force re-fetch with new credentials
           invalidateCalendarCache();
